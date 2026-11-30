@@ -1,4 +1,4 @@
-import Resource from "../../../resource";
+import Resource from "../../../api/http/Resource";
 import mergeWithDefaultOptions from "../../options/mergeWithDefaultOptions";
 import createError from "../createError";
 import type { ErrorParams } from "../types";

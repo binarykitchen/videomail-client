@@ -17,6 +17,7 @@ Consult the root README when its usage, API, or browser compatibility details ar
 - `/docs`: Integration guides on audio, form submissions, privacy and error reporting
 - `/etc`: Scripts for SSL certificates and package releases
 - `/src`: Source code and unit tests, in `__tests__` subdirectories
+- `/src/api`: Everything that talks to the Videomail server, split into `http` (REST API and host form posts) and `websockets` (the recorder's frame stream)
 - `/src/stories`: Storybook stories, which double as integration examples
 
 ## Libraries and Frameworks
@@ -89,7 +90,7 @@ Run `npm run quality` before handover. It runs the unit tests, Prettier, ESLint,
 
 ## Error handling
 
-Caught errors are sent to the Videomail server through [`reportError`](../src/resource.ts). The server reports them to developers by email. See [Privacy and error reporting](../docs/PRIVACY_ERROR_REPORTING.md) for what reports contain and how they are filtered.
+Caught errors are sent to the Videomail server through [`sendErrorReport`](../src/api/http/report/sendErrorReport.ts). The server reports them to developers by email. See [Privacy and error reporting](../docs/PRIVACY_ERROR_REPORTING.md) for what reports contain and how they are filtered.
 
 ## Versioning
 

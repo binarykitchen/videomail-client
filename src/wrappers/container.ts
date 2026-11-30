@@ -2,10 +2,12 @@ import "./../styles/main.styl";
 
 import Visibility from "document-visibility";
 import purify from "dompurify";
-import type { Response } from "superagent";
 
+import type { FormMethodType } from "../api/http/FormMethod";
+import { FormMethod } from "../api/http/FormMethod";
+import Resource from "../api/http/Resource";
+import type { VideomailResponse } from "../api/http/VideomailResponse";
 import type { ShowParams, StartOverParams } from "../client";
-import Resource from "../resource";
 import type { VideomailErrorParams } from "../types/events/params";
 import type { VideomailClientOptions } from "../types/options";
 import type { Videomail } from "../types/Videomail";
@@ -27,8 +29,8 @@ import isPlainSpacePress from "../util/isPlainSpacePress";
 import { isAutoPauseEnabled, setAudioEnabled } from "../util/options/audio";
 import pretty from "../util/string/pretty";
 import Buttons from "./buttons";
-import type { FormInputs, FormMethodType } from "./form";
-import Form, { FormMethod } from "./form";
+import type { FormInputs } from "./form";
+import Form from "./form";
 import { evaluateValidation, getValidationSkip } from "./form/evaluateValidation";
 import Visuals from "./visuals";
 
@@ -58,7 +60,7 @@ class Container extends Despot {
 
   private hasError = false;
   private submitted = false;
-  private pendingHostSubmission: { key: string; response: Response } | undefined;
+  private pendingHostSubmission: { key: string; response: VideomailResponse } | undefined;
   private lastValidation = false;
 
   private containerElement?: HTMLElement | null | undefined;
@@ -800,7 +802,7 @@ class Container extends Despot {
 
   private getPendingHostSubmissionResponse(
     key: string | undefined,
-  ): Response | undefined {
+  ): VideomailResponse | undefined {
     return this.pendingHostSubmission?.key === key
       ? this.pendingHostSubmission?.response
       : undefined;
@@ -813,8 +815,8 @@ class Container extends Despot {
     // True when the form has an explicit host action, not the API URL fallback.
     hasHostAction = false,
   ) {
-    let response: Response | undefined;
-    let hostResponse: Response | undefined;
+    let response: VideomailResponse | undefined;
+    let hostResponse: VideomailResponse | undefined;
     let submissionFailed = false;
     const videomailKey = formData[this.options.selectors.keyInputName];
 

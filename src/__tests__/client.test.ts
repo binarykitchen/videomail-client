@@ -1,5 +1,5 @@
+import Resource from "../api/http/Resource";
 import { VideomailClient } from "../client";
-import Resource from "../resource";
 import Container from "../wrappers/container";
 
 vi.mock("../util/isAutomatedUserAgent", () => ({

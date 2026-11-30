@@ -1,6 +1,6 @@
-import isRecord from "../isRecord";
-import HTTPVideomailError from "./HTTPVideomailError";
-import hasResponse from "./util/hasResponse";
+import HTTPVideomailError from "../../../util/error/HTTPVideomailError";
+import isRecord from "../../../util/isRecord";
+import hasResponse from "./hasResponse";
 
 function findOriginalExc(exc: unknown) {
   if (!hasResponse(exc)) {

@@ -1,4 +1,4 @@
-import Resource from "../../../resource";
+import Resource from "../../../api/http/Resource";
 import mergeWithDefaultOptions from "../../options/mergeWithDefaultOptions";
 import ErrorReporter from "../ErrorReporter";
 import VideomailError from "../VideomailError";

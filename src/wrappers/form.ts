@@ -1,5 +1,6 @@
 import getFormData from "get-form-data";
 
+import { FormMethod } from "../api/http/FormMethod";
 import type {
   VideomailErrorParams,
   VideomailPreviewParams,
@@ -25,14 +26,6 @@ import populateFormFields from "./form/populateFormFields";
 import transformFormFields, { type FormInputs } from "./form/transformFormFields";
 
 export type { FormInputs } from "./form/transformFormFields";
-
-export const FormMethod = {
-  POST: "post",
-  PUT: "put",
-  GET: "get",
-} as const;
-
-export type FormMethodType = (typeof FormMethod)[keyof typeof FormMethod];
 
 class Form extends Despot {
   private static nextFormId = 0;

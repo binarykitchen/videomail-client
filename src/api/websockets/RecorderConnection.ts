@@ -1,23 +1,21 @@
 import { serializeError } from "serialize-error";
 
-import Constants from "../../../constants";
-import type { VideomailCommand, VideomailCommandArgs } from "../../../types/command";
-import type { VideomailClientOptions } from "../../../types/options";
-import type { RecordingStats } from "../../../types/RecordingStats";
-import type { DespotEmitter } from "../../../util/Despot";
-import createError from "../../../util/error/createError";
-import getEventDetails from "../../../util/error/getEventDetails";
-import getWebSocketDiagnostic from "../../../util/error/socket/getWebSocketDiagnostic";
-import getAutomationSignals from "../../../util/getAutomationSignals";
-import isEvent from "../../../util/isEvent";
-import isVideomailCommand from "../../../util/isVideomailCommand";
-import SocketStream, {
-  type SocketCloseDetails,
-} from "../../../util/streams/SocketStream";
-import pretty from "../../../util/string/pretty";
-import summarize from "../../../util/string/summarize";
-import Timeout from "../../../util/Timeout";
-import RecorderStreamWriter, { PIPE_SYMBOL } from "./streamWriter";
+import type { VideomailCommand, VideomailCommandArgs } from "../../types/command";
+import type { VideomailClientOptions } from "../../types/options";
+import type { RecordingStats } from "../../types/RecordingStats";
+import type { DespotEmitter } from "../../util/Despot";
+import createError from "../../util/error/createError";
+import getEventDetails from "../../util/error/getEventDetails";
+import getAutomationSignals from "../../util/getAutomationSignals";
+import isEvent from "../../util/isEvent";
+import pretty from "../../util/string/pretty";
+import summarize from "../../util/string/summarize";
+import Timeout from "../../util/Timeout";
+import parseServerCommand from "./command/parseServerCommand";
+import getWebSocketDiagnostic from "./diagnostic/getWebSocketDiagnostic";
+import getSocketUrl from "./getSocketUrl";
+import RecorderStreamWriter, { PIPE_SYMBOL } from "./RecorderStreamWriter";
+import SocketStream, { type SocketCloseDetails } from "./stream/SocketStream";
 
 type ConnectionFailureReason = "timeout" | "closed" | "error";
 type RecorderOutgoingCommandArgs = VideomailCommandArgs | RecordingStats;
@@ -423,24 +421,11 @@ abstract class RecorderConnection extends RecorderStreamWriter {
 
     this.emit("CONNECTING");
 
-    /*
-     * Browser WebSockets cannot send custom headers. Use a query parameter instead.
-     * See https://github.com/websockets/ws/issues/467.
-     */
-
     let url2Connect: string;
 
     try {
-      // Parse the configured URL before opening a socket.
-      // searchParams handles encoding the whitelist key.
-      const socketUrlObj = new URL(this.options.socketUrl);
-
-      socketUrlObj.searchParams.set(
-        Constants.WHITELIST_KEY_LABEL,
-        this.options.whitelistKey,
-      );
-
-      url2Connect = socketUrlObj.toString();
+      // Throws for an invalid socketUrl, before any socket gets opened.
+      url2Connect = getSocketUrl(this.options);
     } catch (exc) {
       this.connecting = this.connected = false;
 
@@ -605,13 +590,8 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     // No log line: a confirmation arrives for every frame, and
     // executeCommand() already logs everything else.
     try {
-      const command: unknown = JSON.parse(text);
-
-      if (!isVideomailCommand(command)) {
-        throw new TypeError("The server message has no command name.");
-      }
-
-      this.executeCommand(command);
+      // Both stay inside this try, so a command that fails to run is reported, too.
+      this.executeCommand(parseServerCommand(text));
     } catch (exc) {
       this.options.logger.error(`Failed to parse command: ${exc}`);
 

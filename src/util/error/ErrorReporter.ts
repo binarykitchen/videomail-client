@@ -1,4 +1,4 @@
-import Resource from "../../resource";
+import Resource from "../../api/http/Resource";
 import type { VideomailClientOptions } from "../../types/options";
 import type VideomailError from "./VideomailError";
 

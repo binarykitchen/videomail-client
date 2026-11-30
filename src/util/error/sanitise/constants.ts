@@ -1,4 +1,4 @@
-export const PRIVATE_FIELDS = [
+const PRIVATE_FIELDS = [
   "cookies?|set[-_]?cookie",
   "(?:proxy[-_]?)?authorization",
   "pass(?:word|phrase|wd)",
@@ -16,8 +16,9 @@ export const PRIVATE_CONTENT_FIELD = /^(?:subject|body)$/iu;
 
 export const URL_FIELD =
   /^(?:url|uri|href|location|recordLocation|blockedURI|responseURL)$/iu;
-export const LOG_ASSIGNMENT = String.raw`(["']?\b(?:${PRIVATE_FIELDS}|subject|body)["']?\s*[:=]\s*)`;
-export const LOG_VALUES = [
+
+const LOG_ASSIGNMENT = String.raw`(["']?\b(?:${PRIVATE_FIELDS}|subject|body)["']?\s*[:=]\s*)`;
+const LOG_VALUES = [
   /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/u.source,
   /(?:Bearer|Basic)\s+[^\s,;}]+/u.source,
   /[^\s,;{}[\]]+/u.source,

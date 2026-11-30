@@ -1,14 +1,14 @@
-import type { VideomailClientOptions } from "../../../types/options";
-import type { RecordingStats } from "../../../types/RecordingStats";
-import type { DespotEmitter } from "../../../util/Despot";
-import Despot from "../../../util/Despot";
-import createError from "../../../util/error/createError";
-import type VideomailError from "../../../util/error/VideomailError";
-import getAutomationSignals from "../../../util/getAutomationSignals";
-import BoundedWriteQueue from "../../../util/streams/BoundedWriteQueue";
-import type SocketStream from "../../../util/streams/SocketStream";
-import pretty from "../../../util/string/pretty";
-import Timeout from "../../../util/Timeout";
+import type { VideomailClientOptions } from "../../types/options";
+import type { RecordingStats } from "../../types/RecordingStats";
+import type { DespotEmitter } from "../../util/Despot";
+import Despot from "../../util/Despot";
+import createError from "../../util/error/createError";
+import type VideomailError from "../../util/error/VideomailError";
+import getAutomationSignals from "../../util/getAutomationSignals";
+import pretty from "../../util/string/pretty";
+import Timeout from "../../util/Timeout";
+import BoundedWriteQueue from "./stream/BoundedWriteQueue";
+import type SocketStream from "./stream/SocketStream";
 
 export const PIPE_SYMBOL = "°º¤ø,¸¸,ø¤º°`°º¤ø,¸,ø¤°º¤ø,¸¸,ø¤º°`°º¤ø,¸ ";
 

@@ -1,9 +1,9 @@
 import superagent from "superagent";
 
-import Resource from "../resource";
-import CollectLogger from "../util/CollectLogger";
-import VideomailError from "../util/error/VideomailError";
-import mergeWithDefaultOptions from "../util/options/mergeWithDefaultOptions";
+import CollectLogger from "../../../util/CollectLogger";
+import VideomailError from "../../../util/error/VideomailError";
+import mergeWithDefaultOptions from "../../../util/options/mergeWithDefaultOptions";
+import Resource from "../Resource";
 
 const { reportRequest } = vi.hoisted(() => {
   vi.resetModules();

@@ -1,4 +1,4 @@
-import getWebSocketDiagnostic from "../socket/getWebSocketDiagnostic";
+import getWebSocketDiagnostic from "../getWebSocketDiagnostic";
 
 describe("getWebSocketDiagnostic", () => {
   afterEach(() => {

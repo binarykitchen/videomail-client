@@ -1,7 +1,7 @@
 import { createNanoEvents } from "nanoevents";
 
-import getEventDetails from "../error/getEventDetails";
-import Timeout from "../Timeout";
+import getEventDetails from "../../../util/error/getEventDetails";
+import Timeout from "../../../util/Timeout";
 import decodeMessage from "./util/decodeMessage";
 import isSendable from "./util/isSendable";
 

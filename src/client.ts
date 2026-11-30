@@ -1,5 +1,5 @@
+import Resource from "./api/http/Resource";
 import Constants from "./constants";
-import Resource from "./resource";
 import type { VideomailEvents } from "./types/events";
 import type {
   PartialVideomailClientOptions,

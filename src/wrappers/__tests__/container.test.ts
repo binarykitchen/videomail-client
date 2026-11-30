@@ -1,8 +1,9 @@
-import Resource from "../../resource";
+import type { FormMethodType } from "../../api/http/FormMethod";
+import { FormMethod } from "../../api/http/FormMethod";
+import Resource from "../../api/http/Resource";
 import mergeWithDefaultOptions from "../../util/options/mergeWithDefaultOptions";
 import Container from "../container";
-import type { FormInputs, FormMethodType } from "../form";
-import { FormMethod } from "../form";
+import type { FormInputs } from "../form";
 
 interface ContainerInternals {
   options: ReturnType<typeof mergeWithDefaultOptions>;

@@ -1,5 +1,6 @@
 import type AudioSample from "audio-sample";
 
+import RecorderConnection from "../../../api/websockets/RecorderConnection";
 import stopMediaStream from "../../../media/video/stopMediaStream";
 import type { VideomailUserMediaReadyParams } from "../../../types/events/params";
 import type { VideomailClientOptions } from "../../../types/options";
@@ -16,7 +17,6 @@ import summarize from "../../../util/string/summarize";
 import Timeout from "../../../util/Timeout";
 import type Visuals from "../../visuals";
 import type UserMedia from "../userMedia";
-import RecorderConnection from "./connection";
 import createUserMediaConstraints from "./mediaConstraints";
 
 abstract class RecorderMedia extends RecorderConnection {

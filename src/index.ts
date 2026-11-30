@@ -1,5 +1,6 @@
 import { VideoType } from "./types/VideoType";
 
+export type { VideomailResponse } from "./api/http/VideomailResponse";
 export { VideomailClient } from "./client";
 export type { BrowserStats } from "./types/BrowserStats";
 export type { VideomailCommand } from "./types/command";

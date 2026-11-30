@@ -1,4 +1,4 @@
-import getAutomationSignals from "../../../getAutomationSignals";
+import getAutomationSignals from "../../../../util/getAutomationSignals";
 
 function getDiagnosticSignals(probeBase: string, probeSimpleQuery: string) {
   const reasons: string[] = [];

@@ -1,5 +1,4 @@
-import type { Response } from "superagent";
-
+import type { VideomailResponse } from "../../api/http/VideomailResponse";
 import type VideomailError from "../../util/error/VideomailError";
 import type { RecordingStats } from "../RecordingStats";
 import type { Videomail } from "../Videomail";
@@ -74,7 +73,7 @@ export interface VideomailSubmittedParams {
   // Videomail record returned by the server.
   videomail: Videomail;
   // Videomail API response when uploading a video; form response for text-only sends.
-  response: Response;
+  response: VideomailResponse;
 }
 
 export interface VideomailValidatingParams {

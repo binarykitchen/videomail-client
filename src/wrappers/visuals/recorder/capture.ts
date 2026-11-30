@@ -1,6 +1,7 @@
 import animitter from "animitter";
 import type AudioSample from "audio-sample";
 
+import type { WriteStreamParams } from "../../../api/websockets/RecorderStreamWriter";
 import Constants from "../../../constants";
 import type { VideomailCommandArgs } from "../../../types/command";
 import type { Dimension } from "../../../types/dimension";
@@ -14,7 +15,6 @@ import type Visuals from "../../visuals";
 import type Replay from "../replay";
 import RecorderMedia from "./media";
 import { calculateProgress, getConfirmedProgressNumber } from "./progress";
-import type { WriteStreamParams } from "./streamWriter";
 
 // How often to log the frame rate while recording.
 // **Not** every** frame would be noise.

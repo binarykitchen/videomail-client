@@ -1,6 +1,6 @@
+import FakeWebSocket from "../../../api/websockets/stream/__tests__/FakeWebSocket";
 import type { VideomailCommand } from "../../../types/command";
 import mergeWithDefaultOptions from "../../../util/options/mergeWithDefaultOptions";
-import FakeWebSocket from "../../../util/streams/__tests__/FakeWebSocket";
 import type Visuals from "../../visuals";
 import Recorder from "../recorder";
 import type { RecorderLoop } from "../recorder/capture";

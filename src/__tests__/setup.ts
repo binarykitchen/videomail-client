@@ -1,4 +1,4 @@
-import Resource from "../resource";
+import Resource from "../api/http/Resource";
 
 // jsdom has no media playback, so stub pause() for tests.
 HTMLMediaElement.prototype.pause = vi.fn();
