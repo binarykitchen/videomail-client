@@ -305,6 +305,8 @@ Changes the time limit for further recording.
 
 The `SUBMITTED` event includes a `videomail` object. Its fields may evolve; check the exported `Videomail` type for the current shape.
 
+It also includes `response`, the server's reply. It keeps the field names earlier versions used: `status`, `statusCode`, `statusText`, `ok`, `type`, `headers`, `header`, `text` and the parsed `body`. See the exported `VideomailResponse` type for details.
+
 For new recordings, `width` and `height` in the submitted data describe the captured canvas frames. They are not the viewport or resized preview dimensions. They stay available after the camera stops and are replaced when you record again.
 
 Here's a shortened example:

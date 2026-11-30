@@ -1,41 +1,50 @@
-import superagent from "superagent";
-
 import Constants from "../../../constants";
 import type { VideomailClientOptions } from "../../../types/options";
 import createError from "../../../util/error/createError";
 import getTimezoneId from "./getTimezoneId";
+import sendRequest from "./sendRequest";
+import stringifyForm from "./util/stringifyForm";
+import stringifyJson from "./util/stringifyJson";
 
-// Superagent's names for the encodings a host form can use.
-const FORM_TYPES = new Map([
-  [Constants.public.ENC_TYPE_APP_JSON, "json"],
-  [Constants.public.ENC_TYPE_FORM, "form"],
+// How each supported form enctype gets written.
+const FORM_ENCODERS = new Map([
+  [Constants.public.ENC_TYPE_APP_JSON, stringifyJson],
+  [Constants.public.ENC_TYPE_FORM, stringifyForm],
 ]);
 
 /*
  * Posts a host's form data to the form's own action URL, in the configured encoding.
  *
  * That's usually the host's server, so no Videomail credentials or whitelist key here.
+ * fetch's default credentials, "same-origin", match what superagent did.
  */
 function sendFormData(
   formData: Record<string, unknown>,
   url: string,
   options: VideomailClientOptions,
 ) {
-  const formType = FORM_TYPES.get(options.enctype);
+  const encode = FORM_ENCODERS.get(options.enctype);
 
-  if (!formType) {
+  if (!encode) {
     throw createError({
       err: new Error(`Invalid enctype given: ${options.enctype}`),
       options,
     });
   }
 
-  return superagent
-    .post(url)
-    .type(formType)
-    .set("Timezone-Id", getTimezoneId())
-    .send(formData)
-    .timeout(options.timeouts.connection);
+  return sendRequest({
+    // Capitals, because superagent.post() used them, unlike the API calls.
+    method: "POST",
+    url,
+    init: {
+      headers: {
+        "Content-Type": options.enctype,
+        "Timezone-Id": getTimezoneId(),
+      },
+      body: encode(formData),
+    },
+    timeoutMs: options.timeouts.connection,
+  });
 }
 
 export default sendFormData;

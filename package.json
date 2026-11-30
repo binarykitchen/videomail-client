@@ -70,7 +70,6 @@
     "is-power-of-two": "1.0.0",
     "nanoevents": "10.0.0",
     "serialize-error": "13.1.0",
-    "superagent": "10.4.2",
     "type-fest": "5.10.0"
   },
   "devDependencies": {
@@ -88,7 +87,6 @@
     "@tsconfig/node26": "26.0.2",
     "@tsconfig/strictest": "2.0.9",
     "@types/node": "26.6.11",
-    "@types/superagent": "8.1.11",
     "@vitest/eslint-plugin": "1.6.28",
     "audit-ci": "7.1.0",
     "chromatic": "18.15.3",

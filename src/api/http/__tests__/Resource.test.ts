@@ -1,25 +1,29 @@
-import superagent from "superagent";
-
+import Constants from "../../../constants";
 import CollectLogger from "../../../util/CollectLogger";
 import VideomailError from "../../../util/error/VideomailError";
 import mergeWithDefaultOptions from "../../../util/options/mergeWithDefaultOptions";
 import Resource from "../Resource";
 
-const { reportRequest } = vi.hoisted(() => {
+/*
+ * The global test setup stubs Resource.prototype.reportError. Fresh modules give
+ * this file a Resource of its own, so its reports really get built and sent.
+ */
+vi.hoisted(() => {
   vi.resetModules();
-
-  return {
-    reportRequest: {
-      query: vi.fn().mockReturnThis(),
-      set: vi.fn().mockReturnThis(),
-      withCredentials: vi.fn().mockReturnThis(),
-      send: vi.fn().mockReturnThis(),
-      timeout: vi.fn().mockResolvedValue(undefined),
-    },
-  };
 });
 
-vi.mock("superagent", () => ({ default: vi.fn(() => reportRequest) }));
+// Stands in for the browser's fetch. Every call gets a fresh, empty JSON reply.
+const fetchStub = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({})));
+
+// The latest request's body, exactly as it went over the wire.
+function getSentText() {
+  const body = fetchStub.mock.lastCall?.[1]?.body;
+  return typeof body === "string" ? body : "";
+}
+
+function getSentBody() {
+  return JSON.parse(getSentText()) as unknown;
+}
 
 const ORIGINAL_LOCATION = window.location.href;
 
@@ -34,6 +38,7 @@ function createReportFixture() {
 describe("Resource class", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubGlobal("fetch", fetchStub);
   });
 
   afterEach(() => {
@@ -113,7 +118,7 @@ describe("Resource class", () => {
 
     await resource.reportError(error);
 
-    const outgoing = JSON.stringify(reportRequest.send.mock.lastCall?.[0]);
+    const outgoing = getSentText();
 
     expect(secrets.filter((secret) => outgoing.includes(secret))).toEqual([]);
   });
@@ -134,9 +139,7 @@ describe("Resource class", () => {
 
     await resource.reportError(error);
 
-    expect(reportRequest.send).toHaveBeenCalledWith(
-      expect.objectContaining({ cause: error.cause }),
-    );
+    expect(getSentBody()).toEqual(expect.objectContaining({ cause: error.cause }));
   });
 
   it.each([
@@ -155,7 +158,7 @@ describe("Resource class", () => {
 
     await resource.reportError(error);
 
-    expect(reportRequest.send).toHaveBeenCalledWith(
+    expect(getSentBody()).toEqual(
       expect.objectContaining({
         cause: { payload: { [field]: "[redacted]", frames: 18 } },
         logLines: [`[debug] { '${field}': [redacted], frames: 18 }`],
@@ -170,7 +173,7 @@ describe("Resource class", () => {
 
     await resource.reportError(error);
 
-    expect(reportRequest.send).toHaveBeenCalledWith(
+    expect(getSentBody()).toEqual(
       expect.objectContaining({
         location: `${window.location.origin}/record`,
         cause: { url: `${window.location.origin}/api/videomail` },
@@ -188,7 +191,7 @@ describe("Resource class", () => {
 
     await resource.reportError(error);
 
-    expect(reportRequest.send).toHaveBeenCalledWith(
+    expect(getSentBody()).toEqual(
       expect.objectContaining({
         logLines: ["[debug] payload: { body: [redacted], from: [redacted], frames: 18 }"],
       }),
@@ -205,7 +208,7 @@ describe("Resource class", () => {
 
     await resource.reportError(error);
 
-    expect(reportRequest.send).toHaveBeenCalledWith(
+    expect(getSentBody()).toEqual(
       expect.objectContaining({
         cause: {
           response: {
@@ -242,7 +245,7 @@ describe("Resource class", () => {
 
     await resource.reportError(error);
 
-    expect(reportRequest.send).toHaveBeenCalledWith(
+    expect(getSentBody()).toEqual(
       expect.objectContaining({
         browser: error.browser,
         os: error.os,
@@ -285,7 +288,7 @@ describe("Resource class", () => {
 
     await resource.reportError(error);
 
-    expect(reportRequest.send).toHaveBeenCalledWith(
+    expect(getSentBody()).toEqual(
       expect.objectContaining({ message: "Recording failed" }),
     );
   });
@@ -297,7 +300,7 @@ describe("Resource class", () => {
 
     await resource.reportError(error);
 
-    expect(reportRequest.send).toHaveBeenCalledWith(
+    expect(getSentBody()).toEqual(
       expect.objectContaining({
         diagnostics: [
           "secureContext=false",
@@ -316,7 +319,7 @@ describe("Resource class", () => {
 
     await resource.reportError(error);
 
-    expect(reportRequest.send).toHaveBeenCalledWith(
+    expect(getSentBody()).toEqual(
       expect.objectContaining({ cause: { status: 503, self: "[Circular]" } }),
     );
   });
@@ -326,7 +329,10 @@ describe("Resource class", () => {
 
     await resource.reportError(error);
 
-    expect(superagent).toHaveBeenCalledWith("post", `${options.apiUrl}/client-error/`);
+    expect(fetchStub).toHaveBeenCalledWith(
+      `${options.apiUrl}/client-error/?${Constants.WHITELIST_KEY_LABEL}=${options.whitelistKey}`,
+      expect.objectContaining({ method: "POST", credentials: "include" }),
+    );
   });
 
   it("rejects an update without a videomail key", async () => {
@@ -348,7 +354,7 @@ describe("Resource class", () => {
 
     await resource.post({});
 
-    expect(reportRequest.send).toHaveBeenCalledWith(
+    expect(getSentBody()).toEqual(
       expect.objectContaining({ recordLocation: `${window.location.origin}/contact` }),
     );
   });
@@ -362,11 +368,41 @@ describe("Resource class", () => {
 
     await resource.post({ subject: "Entered subject" });
 
-    expect(reportRequest.send).toHaveBeenCalledWith(
+    expect(getSentBody()).toEqual(
       expect.objectContaining({
         from: "default@example.com",
         subject: "Entered subject",
       }),
     );
+  });
+
+  it("reads with the whitelist key as a header and includes the site's cookies", async () => {
+    const { resource, options } = createReportFixture();
+
+    await resource.getByKey("k1");
+
+    expect(fetchStub).toHaveBeenCalledWith(
+      `${options.apiUrl}/videomail/key/k1/snapshot`,
+      expect.objectContaining({
+        method: "GET",
+        credentials: "include",
+        headers: expect.objectContaining({
+          [Constants.WHITELIST_KEY_LABEL]: options.whitelistKey,
+        }),
+      }),
+    );
+  });
+
+  it("turns the server's JSON error reply into the error users see", async () => {
+    const { resource } = createReportFixture();
+    const serverError = { message: "No matching videomail found", code: "NOT_FOUND" };
+    fetchStub.mockResolvedValueOnce(
+      Response.json({ error: { ...serverError, status: 404 } }, { status: 404 }),
+    );
+
+    await expect(resource.getByKey("missing")).rejects.toMatchObject({
+      ...serverError,
+      status: 404,
+    });
   });
 });
