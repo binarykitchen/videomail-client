@@ -5,6 +5,7 @@ import purify from "dompurify";
 
 import type { FormMethodType } from "../api/http/FormMethod";
 import { FormMethod } from "../api/http/FormMethod";
+import getMediaType from "../api/http/getMediaType";
 import Resource from "../api/http/Resource";
 import type { VideomailResponse } from "../api/http/VideomailResponse";
 import type { ShowParams, StartOverParams } from "../client";
@@ -880,8 +881,8 @@ class Container extends Despot {
         this.form?.restoreAfterFailedSubmission();
       }
 
-      if (finalResponse?.text && finalResponse.type === "text/html") {
-        // server replied with HTML contents - display these
+      if (finalResponse?.text && getMediaType(finalResponse.headers) === "text/html") {
+        // A host form can return a full page rather than a JSON payload.
         document.body.innerHTML = purify.sanitize(finalResponse.text);
       }
 

@@ -15,8 +15,8 @@ const FORM_ENCODERS = new Map([
 /*
  * Posts a host's form data to the form's own action URL, in the configured encoding.
  *
- * That's usually the host's server, so no Videomail credentials or whitelist key here.
- * fetch's default credentials, "same-origin", match what superagent did.
+ * Fetch's same-origin default lets the host receive its own cookies, without
+ * the Videomail credentials or whitelist key used for API requests.
  */
 function sendFormData(
   formData: Record<string, unknown>,
@@ -33,7 +33,6 @@ function sendFormData(
   }
 
   return sendRequest({
-    // Capitals, because superagent.post() used them, unlike the API calls.
     method: "POST",
     url,
     init: {

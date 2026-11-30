@@ -21,7 +21,7 @@ function sendToApi(
         "Timezone-Id": getTimezoneId(),
       },
       body: stringifyJson(body),
-      // Cross-origin, so cookies only go along when asked for, like superagent's withCredentials().
+      // The API can be cross-origin, so send session cookies explicitly.
       credentials: "include",
     },
     timeoutMs: options.timeouts.connection,

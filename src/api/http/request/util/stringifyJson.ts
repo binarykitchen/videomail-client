@@ -1,6 +1,6 @@
 /*
- * JSON.stringify() that survives circular data, like the fast-safe-stringify superagent
- * used: a reference back to an ancestor becomes "[Circular]" instead of throwing.
+ * Circular host or diagnostic data needn't prevent the rest of the payload from
+ * being sent: a reference back to an ancestor becomes "[Circular]".
  * Shared references that aren't circular are written out as usual.
  */
 function stringifyJson(value: unknown) {

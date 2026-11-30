@@ -26,6 +26,7 @@ Made for Deaf users, and for hearing users learning Sign Language. The package i
 - [Live demo](#live-demo)
 - [Storybook examples](#storybook-examples)
 - [Installation](#installation)
+- [Upgrading](./docs/MIGRATION.md)
 - [Options](#options)
 - [Audio](#audio)
 - [API](#api)
@@ -305,7 +306,9 @@ Changes the time limit for further recording.
 
 The `SUBMITTED` event includes a `videomail` object. Its fields may evolve; check the exported `Videomail` type for the current shape.
 
-It also includes `response`, the server's reply. It keeps the field names earlier versions used: `status`, `statusCode`, `statusText`, `ok`, `type`, `headers`, `header`, `text` and the parsed `body`. See the exported `VideomailResponse` type for details.
+It also includes `response`, the server's reply. The exported `VideomailResponse` has fetch's `status`, `statusText`, `ok` and `headers`. Use `response.headers.get(name)` to read a header.
+
+The client has already read the reply. `response.text` is a string, and `response.body` holds parsed JSON or form data. Empty replies and other formats, such as HTML, have `body: null`. See the [migration guide](./docs/MIGRATION.md) for differences between versions.
 
 For new recordings, `width` and `height` in the submitted data describe the captured canvas frames. They are not the viewport or resized preview dimensions. They stay available after the camera stops and are replaced when you record again.
 

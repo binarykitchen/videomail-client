@@ -376,7 +376,7 @@ describe("Resource class", () => {
     );
   });
 
-  it("reads with the whitelist key as a header and includes the site's cookies", async () => {
+  it("reads with the whitelist key and cookies without sending a content type", async () => {
     const { resource, options } = createReportFixture();
 
     await resource.getByKey("k1");
@@ -386,9 +386,11 @@ describe("Resource class", () => {
       expect.objectContaining({
         method: "GET",
         credentials: "include",
-        headers: expect.objectContaining({
+        headers: {
+          Accept: "application/json",
+          "Timezone-Id": expect.any(String),
           [Constants.WHITELIST_KEY_LABEL]: options.whitelistKey,
-        }),
+        },
       }),
     );
   });

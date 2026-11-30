@@ -1,8 +1,8 @@
 import encodeFormPairs from "./encodeFormPairs";
 
 /*
- * Encodes form data exactly like superagent did, with qs and
- * { indices: false, strictNullHandling: true }. Host servers get the same bytes:
+ * Encodes nested fields for host servers, with repeated keys for arrays and bare
+ * keys for null values:
  *
  *   { to: ["a", "b"], videomail: { key: "k1" }, note: null }
  *   → to=a&to=b&videomail%5Bkey%5D=k1&note

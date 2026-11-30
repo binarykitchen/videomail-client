@@ -1,6 +1,5 @@
 import stringifyForm from "../stringifyForm";
 
-// Every expected string below is what superagent sent for the same data.
 describe("stringifyForm", () => {
   const VIDEOMAIL = {
     key: "k1",
@@ -23,7 +22,7 @@ describe("stringifyForm", () => {
     );
   });
 
-  it("escapes spaces and !'()* like qs, but keeps the tilde", () => {
+  it("percent-encodes spaces and !'()*, but keeps the tilde", () => {
     expect(stringifyForm({ subject: "Hi & bye = 100% !'()*~ + #" })).toBe(
       "subject=Hi%20%26%20bye%20%3D%20100%25%20%21%27%28%29%2A~%20%2B%20%23",
     );

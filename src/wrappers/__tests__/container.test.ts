@@ -398,6 +398,18 @@ describe("Container", () => {
     });
   });
 
+  it("displays an HTML host form reply using its Content-Type header", async () => {
+    const container = new Container(mergeWithDefaultOptions());
+    const html = "<h1>Thanks!</h1>";
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(html, { headers: { "Content-Type": "Text/HTML; charset=utf-8" } }),
+    );
+
+    await container.submitAll({}, FormMethod.POST, "/contact", true);
+
+    expect(document.body.innerHTML).toBe(html);
+  });
+
   it("leaves host-form submission to integrations when auto-submission is disabled", async () => {
     const container = new Container(
       mergeWithDefaultOptions({ enableAutoSubmission: false }),

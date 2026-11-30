@@ -6,7 +6,7 @@ const CHARSET_PATTERN = /;\s*charset\s*=\s*"?([^";\s]+)/iu;
 /*
  * Reads a reply as text, in the charset the server declared.
  *
- * fetch's own text() always assumes UTF-8, while superagent's XHR honoured the charset.
+ * Fetch's text() always assumes UTF-8.
  * Host forms on older sites may still reply in something like ISO-8859-1.
  */
 async function readText(response: Response) {

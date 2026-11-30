@@ -1,4 +1,4 @@
-// Superagent's own form parser: "+" stays a plus, and repeated keys keep the last value.
+// Preserve existing host form semantics: "+" stays a plus, and the last value wins.
 function parseFormReply(text: string) {
   const fields: Record<string, string> = {};
 

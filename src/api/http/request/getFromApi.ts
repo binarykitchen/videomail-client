@@ -15,15 +15,12 @@ function getFromApi(url: string, options: VideomailClientOptions) {
     url,
     init: {
       headers: {
-        // Our previous API client using Superagent sent this even without a body.
-        // Kept, so the server and the browser's CORS preflight see exactly the same request as before.
-        // TODO Consider whether this header is still necessary with fetch, or if it can be removed like in the future refactor.
-        "Content-Type": "application/json",
+        // Ask for JSON without setting a content type on a bodyless request.
         Accept: "application/json",
         "Timezone-Id": getTimezoneId(),
         [Constants.WHITELIST_KEY_LABEL]: options.whitelistKey,
       },
-      // Cross-origin, so cookies only go along when asked for, like superagent's withCredentials().
+      // The API can be cross-origin, so send session cookies explicitly.
       credentials: "include",
     },
     timeoutMs: options.timeouts.connection,

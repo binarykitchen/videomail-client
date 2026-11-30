@@ -3,7 +3,7 @@ import createTimeoutError from "../error/createTimeoutError";
 import type { RequestDetails } from "../types";
 import readText from "./readText";
 
-// Fetches and reads the reply within the timeout. Only "no reply at all" lands in catch.
+// Fetches and reads the reply within the timeout, even if it stalls after the headers.
 async function fetchText({ method, url, init, timeoutMs }: RequestDetails) {
   const controller = new AbortController();
 
@@ -19,7 +19,6 @@ async function fetchText({ method, url, init, timeoutMs }: RequestDetails) {
       signal: controller.signal,
     });
 
-    // Reading the reply counts towards the timeout, too, as it did with superagent.
     const text = await readText(response);
 
     return { response, text };

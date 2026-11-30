@@ -40,20 +40,19 @@ describe("sendRequest", () => {
   });
 
   describe("replies", () => {
-    it("resolves with the fields superagent's response had", async () => {
+    it("returns fetch metadata with the text and parsed JSON", async () => {
+      const headers = { "Content-Type": "application/json; charset=utf-8" };
       reply('{"videomail":{"key":"k1"}}', {
         status: 201,
         statusText: "Created",
-        headers: { "Content-Type": "application/json; charset=utf-8" },
+        headers,
       });
 
-      await expect(sendRequest(REQUEST)).resolves.toMatchObject({
+      await expect(sendRequest(REQUEST)).resolves.toStrictEqual({
         status: 201,
-        statusCode: 201,
         statusText: "Created",
         ok: true,
-        type: "application/json",
-        headers: { "content-type": "application/json; charset=utf-8" },
+        headers: new Headers(headers),
         text: '{"videomail":{"key":"k1"}}',
         body: { videomail: { key: "k1" } },
       });
@@ -63,13 +62,12 @@ describe("sendRequest", () => {
       reply("<h1>Thanks!</h1>", { headers: { "Content-Type": "text/html" } });
 
       await expect(sendRequest(REQUEST)).resolves.toMatchObject({
-        type: "text/html",
         text: "<h1>Thanks!</h1>",
         body: null,
       });
     });
 
-    it("decodes replies in their declared charset, like XHR did", async () => {
+    it("decodes replies in their declared charset", async () => {
       // "café" in ISO-8859-1, where é is a single byte.
       reply(new Uint8Array([0x63, 0x61, 0x66, 0xe9]), {
         headers: { "Content-Type": "text/plain; charset=iso-8859-1" },
@@ -78,7 +76,7 @@ describe("sendRequest", () => {
       await expect(sendRequest(REQUEST)).resolves.toMatchObject({ text: "café" });
     });
 
-    it("parses form replies like superagent, keeping plus signs", async () => {
+    it("preserves literal plus signs in host form replies", async () => {
       reply("a=1&b=two%20words&c=x+y&d", {
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
       });
@@ -88,13 +86,12 @@ describe("sendRequest", () => {
       });
     });
 
-    it("always lists content-type, as null when the server sent none", async () => {
+    it("lets callers look up an omitted content type via Headers", async () => {
       reply(null, { status: 204 });
 
-      await expect(sendRequest(REQUEST)).resolves.toMatchObject({
-        type: "",
-        headers: { "content-type": null },
-      });
+      const { headers } = await sendRequest(REQUEST);
+
+      expect(headers.get("Content-Type")).toBeNull();
     });
   });
 
@@ -122,7 +119,7 @@ describe("sendRequest", () => {
       });
     });
 
-    it("rejects broken JSON with superagent's parse error, even for error statuses", async () => {
+    it("keeps the HTTP status and parser cause when JSON is malformed", async () => {
       reply('{"broken":', {
         status: 500,
         headers: { "Content-Type": "application/json" },
@@ -130,13 +127,12 @@ describe("sendRequest", () => {
 
       await expect(sendRequest(REQUEST)).rejects.toMatchObject({
         message: "Parser is unable to parse the response",
-        parse: true,
         status: 500,
-        rawResponse: '{"broken":',
+        cause: expect.any(SyntaxError),
       });
     });
 
-    it("times out with superagent's timeout error, never an AbortError", async () => {
+    it("reports a request timeout, not a camera AbortError", async () => {
       vi.useFakeTimers();
       fetchStub.mockImplementationOnce(
         (_url, init) =>
@@ -152,20 +148,18 @@ describe("sendRequest", () => {
       await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
 
       expect(await outcome).toMatchObject({
-        name: "Error",
+        name: "TimeoutError",
         message: `Timeout of ${TIMEOUT_MS}ms exceeded`,
-        code: "ECONNABORTED",
         timeout: TIMEOUT_MS,
       });
     });
 
-    it("rejects with superagent's message when no reply arrives, keeping the cause", async () => {
+    it("keeps the browser cause and request details when fetch fails", async () => {
       const cause = new TypeError("Failed to fetch");
       fetchStub.mockRejectedValueOnce(cause);
 
       await expect(sendRequest(REQUEST)).rejects.toMatchObject({
         message: expect.stringContaining("Request has been terminated"),
-        crossDomain: true,
         method: "post",
         url: URL_TO_CALL,
         cause,
