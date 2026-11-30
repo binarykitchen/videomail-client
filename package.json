@@ -1,6 +1,6 @@
 {
   "name": "videomail-client",
-  "version": "16.18.0",
+  "version": "17.0.0",
   "description": "A wicked npm package to record videos directly in the browser, for Deaf and Sign Language!",
   "keywords": [
     "webcam",
