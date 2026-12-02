@@ -5,17 +5,17 @@ const config: Config = {
   // github: {
   //   release: true,
   // }
-  // https://github.com/release-it/release-it/tree/main?tab=readme-ov-file#hooks
+  /*
+   * Push a plain version tag to trigger .github/workflows/publish.yml.
+   * That workflow publishes the package after CI passes.
+   */
+  npm: {
+    publish: false,
+  },
   hooks: {
-    "after:init": [
-      "node --run prettier",
-      "node --run lint",
-      "node --run types",
-      "node --run audit",
-      "node --run test",
-    ],
-    // Check the packed exports and types before the release goes out, like CI does.
-    "after:bump": ["node --run build:prod", "node --run lint:package"],
+    // GitHub workflow uses the same quality checks, but to trap human errors,
+    // let us run them locally first. Otherwise we would be wasting git tags.
+    "after:init": "npm run quality",
   },
 };
 

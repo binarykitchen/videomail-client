@@ -22,7 +22,7 @@ Consult the root README when its usage, API, or browser compatibility details ar
 
 ## Libraries and Frameworks
 
-- The project runs on Node.js; the version is specified in `.nvmrc`. `devEngines` in `package.json` warns contributors on other Node or npm versions. Unlike `engines`, it isn't checked when apps install this package.
+- The project runs on Node.js; the version is specified in `.nvmrc`. `devEngines` in `package.json` warns contributors on other Node or npm versions. Unlike `engines`, it isn't checked when apps install this package. Both GitHub workflows use the same [setup action](./actions/setup-toolchain/action.yml) to read `.nvmrc` and install a pinned npm version within the `devEngines` range.
 - The package is framework-neutral and uses standard browser APIs rather than React.
 - Browser code uses Web APIs only, such as `Uint8Array`, `TextEncoder` and the Page Visibility API. Node built-ins like `Buffer` or `process` would need polyfills in every bundle, so the builds have none.
 - HTTP requests use the browser's native `fetch`, only in `src/api/http/request`. Expose fetch's status and headers alongside the parsed body and text. Reject non-2xx replies while keeping the server's error details.
@@ -98,7 +98,9 @@ Caught errors are sent to the Videomail server through [`sendErrorReport`](../sr
 
 ## Versioning
 
-We follow semver and pin exact npm package versions in `package.json` to keep releases stable and compatible with consumers. The root `.npmrc` sets `save-exact=true`, so `npm install` pins new packages automatically.
+We follow semver and pin exact npm package versions in `package.json` to keep releases stable and compatible with consumers. The root `.npmrc` sets `save-exact=true`, so `npm install` pins new packages automatically. It also sets `ignore-scripts=true`: dependencies get no install scripts.
+
+`npm run release` runs `npm run quality` locally before bumping the version, then commits, tags and pushes. The version tag triggers [the publishing workflow](./workflows/publish.yml), which calls [CI](./workflows/ci.yml) and publishes the exact tarball CI checked. Configure npm trusted publishing for `publish.yml` on npmjs.com. npm adds provenance automatically. Prereleases go to the `next` channel, not `latest`.
 
 ## Minor Gaps
 

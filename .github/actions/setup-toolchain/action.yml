@@ -1,0 +1,25 @@
+name: Set up Node.js and npm
+description: Use the same pinned Node.js and npm versions in CI and publishing
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: .nvmrc
+        package-manager-cache: false
+
+    - name: Set up npm
+      shell: bash
+      env:
+        NPM_VERSION: "12.2.3"
+      # Node bundles an older npm than devEngines allows.
+      run: |
+        npm install --global --ignore-scripts "npm@$NPM_VERSION"
+        actual_version=$(npm --version)
+        if [ "$actual_version" != "$NPM_VERSION" ]; then
+          echo "::error::Expected npm $NPM_VERSION on PATH, found $actual_version"
+          exit 1
+        fi
+        echo "Using npm $actual_version"

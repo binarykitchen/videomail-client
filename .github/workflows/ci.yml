@@ -2,8 +2,17 @@ name: Test Runner for videomail-client (CI)
 
 on:
   workflow_call:
+    inputs:
+      upload-package:
+        description: Upload the checked npm tarball for publishing
+        type: boolean
+        default: false
+    secrets:
+      CHROMATIC_PROJECT_TOKEN:
+        required: false
   workflow_dispatch:
   push:
+    branches: ["**"]
   pull_request:
   release:
     types: [published]
@@ -23,15 +32,14 @@ jobs:
 
     steps:
       - name: 🛒 Checkout code
-        uses: actions/checkout@v7.0.1
+        # Pinned to the commit, as a moved tag can't swap the code under us.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Fetch full Git history so Chromatic can find the right visual baseline.
           fetch-depth: 0
 
-      - name: 🪛 Install Node.js via nvm
-        shell: bash --login {0}
-        run: |
-          nvm install --no-progress
-          echo "$(dirname $(nvm which node))" >> $GITHUB_PATH
+      - name: 🪛 Set up Node.js and npm
+        uses: ./.github/actions/setup-toolchain
 
       - name: 📦 Install npm dependencies
         run: npm ci
@@ -47,11 +55,14 @@ jobs:
             run: node --run types
 
           - name: 🔨 Build and check the package
-            # Builds first, then checks the packed exports and types for every consumer:
-            # ESM, CommonJS and older resolvers. A broken exports map fails here, not in apps.
+            # Check exports and types in the exact tarball a release will publish.
             run: |
               node --run build:prod
-              node --run lint:package
+              tarball="$RUNNER_TEMP/npm-package.tgz"
+              filename=$(npm pack --pack-destination "$RUNNER_TEMP")
+              mv -- "$RUNNER_TEMP/$filename" "$tarball"
+              node --run lint:package:metadata -- "$tarball"
+              node --run lint:package:types -- "$tarball"
 
           - name: 🔎 Audit (detect vulnerabilities)
             run: node --run audit
@@ -70,3 +81,12 @@ jobs:
               fi
 
               npm run chromatic -- --project-token="$CHROMATIC_PROJECT_TOKEN"
+
+      - name: 📤 Upload the checked package
+        if: inputs.upload-package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/npm-package.tgz
+          if-no-files-found: error
+          overwrite: true
