@@ -34,7 +34,13 @@ const ALL_FILES = [
   Start with their recommended defaults. Narrow file patterns if linting gets slow.
 */
 export default defineConfig([
-  globalIgnores(["dist", "storybook-static", ".storybook/public/mockServiceWorker.js"]),
+  globalIgnores([
+    "dist",
+    "storybook-static",
+    // The HTML coverage report from npm run test:coverage.
+    "coverage",
+    ".storybook/public/mockServiceWorker.js",
+  ]),
   eslintDeMorgan.configs.recommended,
   eslintPackageJson.configs.recommended,
   eslintRegexpPlugin.configs["flat/recommended"],

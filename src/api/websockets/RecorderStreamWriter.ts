@@ -17,6 +17,13 @@ export interface WriteStreamParams {
   onFlushedCallback?: (params: WriteStreamParams) => void;
 }
 
+/*
+ * Where the WebSocket stands. One explicit phase replaced the separate connecting and
+ * connected flags, which could contradict each other. A first step towards one
+ * explicit state for the whole recorder.
+ */
+export type ConnectionPhase = "disconnected" | "connecting" | "connected";
+
 abstract class RecorderStreamWriter extends Despot {
   protected readonly pendingWrites = new BoundedWriteQueue<WriteStreamParams>();
 
@@ -52,10 +59,9 @@ abstract class RecorderStreamWriter extends Despot {
 
   protected recordingTransportFailed = false;
 
-  protected connecting = false;
+  protected connectionPhase: ConnectionPhase = "disconnected";
 
-  protected connected = false;
-
+  // The wish to reconnect, which outlives single attempts, so it isn't part of the phase.
   protected reconnecting = false;
 
   protected abstract isUserMediaPaused(): boolean;
@@ -67,6 +73,29 @@ abstract class RecorderStreamWriter extends Despot {
 
   protected constructor(options: VideomailClientOptions, emitter?: DespotEmitter) {
     super("Recorder", options, emitter);
+  }
+
+  // Derived from the phase, so connecting and connected can never both be true.
+  protected get connecting() {
+    return this.connectionPhase === "connecting";
+  }
+
+  protected get connected() {
+    return this.connectionPhase === "connected";
+  }
+
+  // An attempt ended, either way. An established connection stays as it is.
+  protected stopConnecting() {
+    if (this.connecting) {
+      this.connectionPhase = "disconnected";
+    }
+  }
+
+  // The connection is gone. An attempt still pending carries on.
+  protected dropConnection() {
+    if (this.connected) {
+      this.connectionPhase = "disconnected";
+    }
   }
 
   private hasExceededWebSocketSendBuffer(buffer: Uint8Array, opts?: WriteStreamParams) {
@@ -247,8 +276,7 @@ abstract class RecorderStreamWriter extends Despot {
     this.streamBackpressured = false;
     this.resumeAfterDrain = false;
     this.pendingWrites.clear();
-    this.connected = false;
-    this.connecting = false;
+    this.connectionPhase = "disconnected";
     this.reconnecting = false;
 
     this.reconnectTimeout.clear();

@@ -1,3 +1,4 @@
+import type { ConnectionPhase } from "../../../api/websockets/RecorderStreamWriter";
 import FakeWebSocket from "../../../api/websockets/stream/__tests__/FakeWebSocket";
 import type { VideomailCommand } from "../../../types/command";
 import mergeWithDefaultOptions from "../../../util/options/mergeWithDefaultOptions";
@@ -8,8 +9,10 @@ import type Replay from "../replay";
 import UserMedia from "../userMedia";
 
 interface RecorderInternals {
-  connected: boolean;
-  connecting: boolean;
+  // Set the phase; connected and connecting are derived from it.
+  connectionPhase: ConnectionPhase;
+  readonly connected: boolean;
+  readonly connecting: boolean;
   blocking: boolean;
   emit: (event: "SUBMITTING" | "BLOCKING") => void;
   key?: string;
@@ -94,7 +97,7 @@ function createFixture() {
 }
 
 function buildWithoutConnecting(recorder: Recorder) {
-  (recorder as unknown as RecorderInternals).connected = true;
+  (recorder as unknown as RecorderInternals).connectionPhase = "connected";
   recorder.build();
 }
 
@@ -1142,7 +1145,7 @@ describe("Recorder", () => {
   it("does not validate an empty recorder just because its socket is connected", () => {
     const { recorder } = createFixture();
     const internals = recorder as unknown as RecorderInternals;
-    internals.connected = true;
+    internals.connectionPhase = "connected";
 
     expect(recorder.validate()).toBe(false);
   });
@@ -1422,7 +1425,7 @@ describe("Recorder", () => {
     const { recorder } = createFixture();
     buildWithoutConnecting(recorder);
     const internals = recorder as unknown as RecorderInternals;
-    internals.connected = false;
+    internals.connectionPhase = "disconnected";
     vi.stubGlobal("navigator", {
       userAgent: "Mozilla/5.0 HeadlessChrome/152.0.0.0 Safari/537.36",
       webdriver: false,
@@ -1434,6 +1437,17 @@ describe("Recorder", () => {
     await Promise.resolve();
 
     expect(emit.mock.calls.map(([eventName]) => eventName)).not.toContain("ERROR");
+  });
+
+  // The connection timeout decides about such an attempt, not this early close.
+  it("keeps a pending connection attempt when its socket closes before opening", () => {
+    const { recorder } = createFixture();
+    const internals = recorder as unknown as RecorderInternals;
+    internals.connectionPhase = "connecting";
+
+    internals.handleStreamClose("wss://videomail.io/ws");
+
+    expect(internals.connectionPhase).toBe("connecting");
   });
 
   it("still reports a failure before any connection was established", () => {
@@ -1521,7 +1535,7 @@ describe("Recorder", () => {
     const { options, recorder } = createFixture();
     options.reportErrors = false;
     const internals = recorder as unknown as RecorderInternals;
-    internals.connected = true;
+    internals.connectionPhase = "connected";
     internals.userMediaLoaded = true;
     const reconnect = vi
       .spyOn(internals, "initSocket")
@@ -1595,7 +1609,7 @@ describe("Recorder", () => {
     const { recorder } = createFixture();
     const internals = recorder as unknown as RecorderInternals;
     const reconnect = vi.spyOn(internals, "initSocket").mockImplementation(() => {
-      internals.connecting = true;
+      internals.connectionPhase = "connecting";
     });
     const loadCamera = vi.spyOn(internals, "loadGenuineUserMedia");
 
@@ -1651,7 +1665,7 @@ describe("Recorder", () => {
       const { options, recorder } = createFixture();
       options.reportErrors = false;
       const internals = recorder as unknown as RecorderInternals;
-      internals.connected = true;
+      internals.connectionPhase = "connected";
       internals.userMediaLoaded = false;
       const reconnect = vi
         .spyOn(internals, "initSocket")
@@ -1722,7 +1736,7 @@ describe("Recorder", () => {
     options.reportErrors = false;
     const internals = recorder as unknown as RecorderInternals;
     internals.blocking = true;
-    internals.connected = true;
+    internals.connectionPhase = "connected";
     internals.mediaTransmissionStarted = true;
     const reported = vi.fn();
     recorder.on("ERROR", reported);
@@ -1884,7 +1898,7 @@ describe("Recorder", () => {
     const { options, recorder } = createFixture();
     const internals = recorder as unknown as RecorderInternals;
     options.reportErrors = false;
-    internals.connected = true;
+    internals.connectionPhase = "connected";
     internals.userMediaLoaded = true;
     internals.mediaTransmissionStarted = true;
     internals.framesCount = 4;
@@ -1914,7 +1928,7 @@ describe("Recorder", () => {
     const { options, recorder } = createFixture();
     const internals = recorder as unknown as RecorderInternals;
     options.reportErrors = false;
-    internals.connected = true;
+    internals.connectionPhase = "connected";
     internals.mediaTransmissionStarted = true;
     internals.stream = createFakeStream();
     const reported = vi.fn();
@@ -2117,7 +2131,7 @@ describe("Recorder", () => {
     options.reportErrors = false;
     recorder.reset();
     internals.preview({ key: PREVIEW_KEY, duration: 182.031 });
-    internals.connected = false;
+    internals.connectionPhase = "disconnected";
 
     let reportedError: Error | undefined;
     recorder.on("ERROR", ({ err }) => {
@@ -2136,7 +2150,7 @@ describe("Recorder", () => {
     const { options, recorder } = createFixture();
     const internals = recorder as unknown as RecorderInternals;
     options.reportErrors = false;
-    internals.connected = true;
+    internals.connectionPhase = "connected";
     internals.mediaTransmissionStarted = true;
     internals.framesCount = 4;
     internals.confirmedFrameNumber = 2;

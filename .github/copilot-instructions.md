@@ -75,6 +75,7 @@ The main Videomail website uses these settings:
 - Vitest was chosen because it is fast, has a great API and is compatible with other testing frameworks like Jest.
 - Put tests in a `__tests__` folder next to the source file and name them after it, for example `src/wrappers/__tests__/form.test.ts` for `src/wrappers/form.ts`.
 - ESLint allows one `expect` per test (`vitest/max-expects`), so split checks into focused tests.
+- `npm run test:coverage` prints a coverage summary and writes an HTML report to `coverage/`.
 
 ### Visual Tests
 

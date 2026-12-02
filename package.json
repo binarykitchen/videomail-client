@@ -62,6 +62,7 @@
     "release": "release-it --only-version --config ./etc/release-it.ts",
     "storybook": "cross-env BROWSER=chromium storybook dev -p 8443 -h localhost --https --ssl-cert ./etc/ssl-certs/localhost.crt --ssl-key ./etc/ssl-certs/localhost.key",
     "test": "vitest --watch=false",
+    "test:coverage": "vitest --watch=false --coverage",
     "types": "tsc --noEmit",
     "types:config": "tsc --showConfig"
   },
@@ -91,6 +92,7 @@
     "@tsconfig/node26": "26.0.2",
     "@tsconfig/strictest": "2.0.9",
     "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
     "@vitest/eslint-plugin": "1.6.28",
     "audit-ci": "7.1.0",
     "chromatic": "18.15.5",

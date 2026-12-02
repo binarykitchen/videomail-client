@@ -4,6 +4,7 @@ npm-debug.log
 *.code-workspace
 storybook-static
 dist
+coverage
 
 # Shhhhh
 

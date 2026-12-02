@@ -77,7 +77,8 @@ abstract class RecorderConnection extends RecorderStreamWriter {
 
     const canReconnect = this.canReconnectAfterStreamClose();
 
-    this.connected = false;
+    // A socket can close before it ever opened: that attempt stays pending until it fails or retries.
+    this.dropConnection();
     this.stopPings();
 
     if (this.shouldIgnoreStreamClose()) {
@@ -126,7 +127,8 @@ abstract class RecorderConnection extends RecorderStreamWriter {
         visibilityState: document.visibilityState,
       }),
     );
-    this.connected = this.connecting = this.reconnecting = false;
+    this.connectionPhase = "disconnected";
+    this.reconnecting = false;
     this.connectionTimeout.clear();
     this.reconnectTimeout.clear();
     this.stopPings();
@@ -185,7 +187,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     this.options.logger.debug(debugLine);
 
     if (this.shouldIgnoreStreamClose()) {
-      this.connected = false;
+      this.dropConnection();
       this.stopPings();
       this.discardSocket();
       return;
@@ -198,7 +200,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
 
     // An idle transport error follows the same recovery path as an idle close.
     this.reconnecting ||= this.canReconnectAfterStreamClose();
-    this.connected = false;
+    this.dropConnection();
     this.stopPings();
     this.handleConnectionFailure({ url2Connect, cause: "error" });
   }
@@ -250,7 +252,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     // Back off between retries: 1s, 2s, 4s, up to 10s.
     const delayMs = Math.min(1000 * 2 ** this.reconnectAttempts, 10000);
     this.reconnectAttempts++;
-    this.connecting = false;
+    this.stopConnecting();
 
     this.connectionTimeout.clear();
     this.discardSocket();
@@ -296,7 +298,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     }
 
     this.connectionFailed = true;
-    this.connecting = false;
+    this.stopConnecting();
     this.reconnecting = false;
     const reconnectAttempts = this.reconnectAttempts;
     this.reconnectAttempts = 0;
@@ -441,7 +443,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     // Crawlers can't record, so they never get a connection.
     const automation = getAutomationSignals();
     if (automation.userAgentMatched) {
-      this.connecting = false;
+      this.stopConnecting();
       this.options.logger.debug(
         "Recorder: skipping web socket connection for an automated crawler",
       );
@@ -449,7 +451,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
       return;
     }
 
-    this.connecting = true;
+    this.connectionPhase = "connecting";
     this.connectionFailed = false;
     this.connectingStartedAt = Date.now();
     this.lastCloseEvent = undefined;
@@ -463,7 +465,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
       // Throws for an invalid socketUrl, before any socket gets opened.
       url2Connect = getSocketUrl(this.options);
     } catch (exc) {
-      this.connecting = this.connected = false;
+      this.connectionPhase = "disconnected";
 
       const err = createError({
         message: "Invalid WebSocket URL",
@@ -486,7 +488,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     try {
       nativeSocket = new WebSocket(url2Connect);
     } catch (exc) {
-      this.connecting = this.connected = false;
+      this.connectionPhase = "disconnected";
 
       const diagnostic = getWebSocketDiagnostic(url2Connect);
       const connectionPhase = this.connectionOpenedAt === undefined ? "initial" : "idle";
@@ -609,9 +611,9 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     this.connectionTimeout.clear();
 
     if (this.canAcceptOpenedSocket(stream.socket)) {
-      this.connected = true;
+      this.connectionPhase = "connected";
       this.connectionOpenedAt = Date.now();
-      this.connecting = this.unloaded = false;
+      this.unloaded = false;
       this.reconnecting = false;
       this.reconnectAttempts = 0;
       this.reconnectTimeout.clear();

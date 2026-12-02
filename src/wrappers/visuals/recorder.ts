@@ -164,7 +164,7 @@ class Recorder extends RecorderCapture {
     this.userMediaLoading = false;
 
     // Closing a pending stream during unload is not a connection failure.
-    this.connecting = false;
+    this.stopConnecting();
     this.reconnecting = false;
     this.reconnectAttempts = 0;
 
@@ -176,7 +176,8 @@ class Recorder extends RecorderCapture {
     this.removeAllListeners();
     this.unloaded = true;
     this.discardSocket();
-    this.built = this.connecting = this.connected = false;
+    this.built = false;
+    this.connectionPhase = "disconnected";
   }
 
   private correctDimensions() {
