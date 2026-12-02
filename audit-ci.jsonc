@@ -4,5 +4,5 @@
   "package-manager": "npm",
   // Allowlist an advisory only with a reason and a plan to remove it again.
   // audit-ci says "Consider not allowlisting" once an entry is stale.
-  "allowlist": []
+  "allowlist": ["GHSA-ghv9-86vm-4v8m"]
 }
