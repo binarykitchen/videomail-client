@@ -1,12 +1,16 @@
 import type { VideomailClientOptions } from "./types/options";
-import isProduction from "./util/env/isProduction";
-
-const PRODUCTION = isProduction();
 
 const options: VideomailClientOptions = {
   logger: console, // Swap in your own logger if needed.
   logStackSize: 30, // Recent log lines to keep in memory.
-  verbose: !PRODUCTION, // Show debug output.
+  /*
+   * Show debug output. Off unless you ask for it 🤫
+   *
+   * This used to follow NODE_ENV, but our ESM and CJS builds can't see the host's
+   * NODE_ENV: the bundled process shim always looked like development, so every
+   * host app got our debug lines in its console.
+   */
+  verbose: false,
   apiUrl: "https://videomail.io/api", // API endpoint for videos.
   socketUrl: "wss://videomail.io/ws", // WebSocket endpoint for frames.
   whitelistKey: "videomail-client-demo", // Get your key at https://videomail.io/whitelist.

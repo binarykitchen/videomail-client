@@ -6,7 +6,6 @@ import type {
   VideomailClientOptions,
 } from "../../types/options";
 import CollectLogger from "../CollectLogger";
-import isTest from "../env/isTest";
 import isMergeable from "../isMergeable";
 
 function mergeWithDefaultOptions(options: PartialVideomailClientOptions = {}) {
@@ -21,10 +20,7 @@ function mergeWithDefaultOptions(options: PartialVideomailClientOptions = {}) {
   const collectLogger = new CollectLogger(newOptions);
   newOptions.logger = collectLogger;
 
-  if (isTest()) {
-    newOptions.verbose = false;
-  }
-
+  // No test-only override any more: verbose is off by default, so tests stay quiet anyway.
   return newOptions;
 }
 

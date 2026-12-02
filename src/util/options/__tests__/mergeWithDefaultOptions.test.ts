@@ -30,10 +30,16 @@ describe("mergeWithDefaultOptions", () => {
     expect(options.logger).toBeInstanceOf(CollectLogger);
   });
 
-  it("disables verbose logging in the test environment", () => {
-    const options = mergeWithDefaultOptions({ verbose: true });
+  it("keeps debug logging off by default", () => {
+    const options = mergeWithDefaultOptions();
 
     expect(options.verbose).toBe(false);
+  });
+
+  it("turns debug logging on when the host asks for it", () => {
+    const options = mergeWithDefaultOptions({ verbose: true });
+
+    expect(options.verbose).toBe(true);
   });
 
   it("does not mutate default option arrays", () => {

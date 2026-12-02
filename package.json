@@ -54,7 +54,7 @@
     "quality": "npm run test && npm run prettier && npm run lint && npm run types && npm run audit",
     "release": "release-it --only-version --config ./etc/release-it.ts",
     "storybook": "cross-env BROWSER=chromium storybook dev -p 8443 -h localhost --https --ssl-cert ./etc/ssl-certs/localhost.crt --ssl-key ./etc/ssl-certs/localhost.key",
-    "test": "cross-env ENVIRON=test vitest --watch=false",
+    "test": "vitest --watch=false",
     "types": "tsc --noEmit",
     "types:config": "tsc --showConfig"
   },
