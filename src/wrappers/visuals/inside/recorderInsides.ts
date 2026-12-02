@@ -152,7 +152,7 @@ class RecorderInsides extends Despot {
     this.countdown?.hide();
   }
 
-  public startCountdown(cb) {
+  public startCountdown(cb: () => void) {
     this.countdown?.start(cb);
   }
 

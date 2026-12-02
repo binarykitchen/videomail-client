@@ -288,7 +288,8 @@ class UserMedia extends Despot {
     return !this.hasEnded() && !this.hasInvalidDimensions();
   }
 
-  private logEvent(eventType: string, params) {
+  // Anything worth seeing in the log, such as the media element's state.
+  private logEvent(eventType: string, params: unknown) {
     this.options.logger.debug(
       `UserMedia: ... ${EVENT_ASCII} event ${eventType}: ${pretty(params)}`,
     );

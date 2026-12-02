@@ -414,7 +414,8 @@ class Buttons extends Despot {
     return !this.recordButton?.disabled;
   }
 
-  public setSubmitButton(newSubmitButton) {
+  // Only ever a host's submit button found in its form.
+  public setSubmitButton(newSubmitButton: HTMLButtonElement) {
     this.submitButton = newSubmitButton;
   }
 

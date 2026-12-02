@@ -45,8 +45,12 @@ const preview: Preview = {
                 return;
               }
             } else if (protocol === "ws") {
-              // @ts-expect-error MSW does not narrow WebSocket frame data here.
-              const origin = frame.data.connection.client.url.origin as string;
+              // MSW types frame data as unknown. WebSocket frames carry their connection.
+              const { connection } = frame.data as {
+                connection: { client: { url: URL } };
+              };
+
+              const origin = connection.client.url.origin;
 
               if (origin.startsWith("wss://videomail.io")) {
                 // Let the real recording connection through.

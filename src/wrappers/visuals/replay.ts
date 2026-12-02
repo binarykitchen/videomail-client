@@ -408,7 +408,7 @@ class Replay extends Despot {
     return getBrowser(this.options).getVideoType(this.replayElement);
   }
 
-  private pause(cb) {
+  private pause(cb: () => void) {
     /*
      * Wait for pending play requests before pausing. See:
      * http://stackoverflow.com/questions/36803176/how-to-prevent-the-play-request-was-interrupted-by-a-call-to-pause-error
@@ -428,7 +428,7 @@ class Replay extends Despot {
     }, 15);
   }
 
-  public reset(cb?) {
+  public reset(cb?: () => void) {
     // Pause before clearing sources to release playback resources.
     this.pause(() => {
       if (this.replayElement) {
@@ -464,7 +464,9 @@ class Replay extends Despot {
 
     if (hasMediaToUnload(video, sources, discardPreview)) {
       video.removeAttribute("src");
-      sources.forEach((source) => source.remove());
+      sources.forEach((source) => {
+        source.remove();
+      });
       video.load();
     }
 

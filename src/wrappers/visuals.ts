@@ -279,7 +279,7 @@ class Visuals extends Despot {
     this.recorderInsides.hidePause();
   }
 
-  public back(keepHidden = false, cb?) {
+  public back(keepHidden = false, cb?: () => void) {
     this.options.logger.debug(`Visuals: back(keepHidden = ${keepHidden})`);
 
     this.cameraRecoveryFailed = false;

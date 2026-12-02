@@ -525,7 +525,7 @@ class Container extends Despot {
     this.htmlElement?.classList.remove("wait");
   }
 
-  public appendChild(child) {
+  public appendChild(child: Node) {
     if (!this.containerElement || this.containerElement === child) {
       // Must be in player only mode
       return;
@@ -534,7 +534,8 @@ class Container extends Despot {
     this.containerElement.appendChild(child);
   }
 
-  public insertBefore(child, reference) {
+  // A null reference appends, like the DOM's own insertBefore().
+  public insertBefore(child: Node, reference: Node | null) {
     if (!this.containerElement) {
       // Must be in player only mode
       return;

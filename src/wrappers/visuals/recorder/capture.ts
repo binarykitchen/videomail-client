@@ -421,7 +421,8 @@ abstract class RecorderCapture extends RecorderMedia {
     this.reset();
   }
 
-  public back(cb: () => void) {
+  // Visuals.back() may have no callback to pass on.
+  public back(cb?: () => void) {
     this.emit("GOING_BACK");
 
     this.key = undefined;
