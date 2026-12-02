@@ -22,7 +22,7 @@ Consult the root README when its usage, API, or browser compatibility details ar
 
 ## Libraries and Frameworks
 
-- The project runs on Node.js; the version is specified in `.nvmrc`.
+- The project runs on Node.js; the version is specified in `.nvmrc`. `devEngines` in `package.json` warns contributors on other Node or npm versions. Unlike `engines`, it isn't checked when apps install this package.
 - The package is framework-neutral and uses standard browser APIs rather than React.
 - HTTP requests use the browser's native `fetch`, only in `src/api/http/request`. Expose fetch's status and headers alongside the parsed body and text. Reject non-2xx replies while keeping the server's error details.
 - Recording captures webcam frames and streams them to [Videomail](https://www.videomail.io) over WebSocket. Videomail compiles the frames into a video for email.

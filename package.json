@@ -116,9 +116,17 @@
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"
   },
-  "engines": {
-    "node": "^26.12.0",
-    "npm": "^12.1.0"
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^26.12.0",
+      "onFail": "warn"
+    },
+    "packageManager": {
+      "name": "npm",
+      "version": "^12.1.0",
+      "onFail": "warn"
+    }
   },
   "msw": {
     "workerDirectory": [
