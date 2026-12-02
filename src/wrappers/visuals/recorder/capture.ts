@@ -1,7 +1,6 @@
-import animitter from "animitter";
-import type AudioSample from "audio-sample";
-
 import type { WriteStreamParams } from "../../../api/websockets/RecorderStreamWriter";
+import concatBytes from "../../../api/websockets/stream/util/concatBytes";
+import encodeJson from "../../../api/websockets/stream/util/encodeJson";
 import Constants from "../../../constants";
 import type { VideomailCommandArgs } from "../../../types/command";
 import type { Dimension } from "../../../types/dimension";
@@ -9,6 +8,8 @@ import type { VideomailUserMediaReadyParams } from "../../../types/events/params
 import type { VideomailClientOptions } from "../../../types/options";
 import type { DespotEmitter } from "../../../util/Despot";
 import createError from "../../../util/error/createError";
+import type { FrameScheduler } from "../../../util/FrameLoop";
+import FrameLoop from "../../../util/FrameLoop";
 import { isAudioEnabled } from "../../../util/options/audio";
 import pretty from "../../../util/string/pretty";
 import type Visuals from "../../visuals";
@@ -20,25 +21,11 @@ import { calculateProgress, getConfirmedProgressNumber } from "./progress";
 // **Not** every** frame would be noise.
 const FRAME_RATE_LOG_INTERVAL = 30;
 
-interface RecorderAnimationFrameApi {
-  requestAnimationFrame(callback: () => void): number;
-  cancelAnimationFrame(handle?: number): void;
-}
-
-export interface RecorderLoop {
-  complete?(): void;
-  dispose(): void;
-  getElapsedTime(): number;
-  getRequestAnimationFrameObject(): RecorderAnimationFrameApi;
-  isRunning(): boolean;
-  on(
-    eventName: "update",
-    listener: (deltaTime: number, elapsedTime: number) => void,
-  ): void;
-  setRequestAnimationFrameObject(animationFrameApi: RecorderAnimationFrameApi): void;
-  start(): void;
-  stop(): void;
-}
+// The parts of our FrameLoop the recorder uses, so tests can stand in for it.
+export type RecorderLoop = Pick<
+  FrameLoop,
+  "dispose" | "getScheduler" | "isRunning" | "setScheduler" | "start" | "stop"
+>;
 
 export interface StopParams {
   limitReached?: boolean;
@@ -53,7 +40,7 @@ abstract class RecorderCapture extends RecorderMedia {
 
   protected loop?: RecorderLoop | undefined;
 
-  protected originalAnimationFrameObject?: RecorderAnimationFrameApi | undefined;
+  protected originalAnimationFrameObject?: FrameScheduler | undefined;
 
   protected recordingAudioSampleRate?: number | undefined;
 
@@ -105,7 +92,8 @@ abstract class RecorderCapture extends RecorderMedia {
     );
   }
 
-  protected override onAudioSample(audioSample: AudioSample) {
+  // Already 16-bit PCM bytes: the audio recorder encodes them, no Node Buffer involved.
+  protected override onAudioSample(pcmBytes: Uint8Array) {
     if (this.shouldSkipAudioSample()) {
       return;
     }
@@ -118,17 +106,15 @@ abstract class RecorderCapture extends RecorderMedia {
     this.samplesCount++;
     this.mediaTransmissionStarted = true;
 
-    const audioBuffer = audioSample.toBuffer();
-
     /*
      * if (this.options.verbose) {
      *     this.options.logger.debug(
-     *         'Sample #' + samplesCount + ' (' + audioBuffer.length + ' bytes):'
+     *         'Sample #' + samplesCount + ' (' + pcmBytes.length + ' bytes):'
      *     )
      * }
      */
 
-    this.writeStream(audioBuffer);
+    this.writeStream(pcmBytes);
   }
 
   // One take has one PCM sample rate; mixing rates would desynchronise audio.
@@ -381,7 +367,8 @@ abstract class RecorderCapture extends RecorderMedia {
 
     this.emit("STOPPING", { limitReached });
 
-    this.loop?.complete?.();
+    // Draw no more frames. A last one may still be encoding, see stopAfterFrameEncoding.
+    this.loop?.stop();
 
     // Let STOPPING handlers prepare the player before checking its video type.
     this.stopTimeout.start(() => {
@@ -647,18 +634,19 @@ abstract class RecorderCapture extends RecorderMedia {
         return;
       }
 
-      const recordingBuffer = Buffer.from(await blob.arrayBuffer());
+      // Plain bytes, no Node Buffer: browsers send Uint8Array natively, polyfill-free.
+      const imageBytes = new Uint8Array(await blob.arrayBuffer());
 
       if (generation !== this.captureGeneration) {
         return;
       }
 
-      const frameControlBuffer = Buffer.from(JSON.stringify({ frameNumber }));
-      const frameBuffer = Buffer.concat([recordingBuffer, frameControlBuffer]);
+      // The image first, then its JSON control part, just as the server reads them.
+      const frameBytes = concatBytes([imageBytes, encodeJson({ frameNumber })]);
 
       this.framesCount = frameNumber;
       this.mediaTransmissionStarted = true;
-      this.writeStream(frameBuffer, {
+      this.writeStream(frameBytes, {
         frameNumber,
         onFlushedCallback: this.onFlushed.bind(this),
       });
@@ -694,7 +682,8 @@ abstract class RecorderCapture extends RecorderMedia {
     );
   }
 
-  private draw(_deltaTime, _elapsedTime: number) {
+  // FrameLoop passes no timings; the parameters stay for callers that still pass them.
+  private draw(_deltaTime?: number, _elapsedTime?: number) {
     if (this.shouldSkipFrame()) {
       return;
     }
@@ -734,13 +723,16 @@ abstract class RecorderCapture extends RecorderMedia {
   }
 
   private createLoop() {
-    const newLoop: RecorderLoop = animitter(
-      { fps: this.options.video.fps },
-      this.draw.bind(this),
-    );
+    // Our own small loop, as animitter needed Node's events module and its polyfill.
+    const newLoop = new FrameLoop({
+      fps: this.options.video.fps,
+      onFrame: () => {
+        this.draw();
+      },
+    });
 
     // remember it first
-    this.originalAnimationFrameObject = newLoop.getRequestAnimationFrameObject();
+    this.originalAnimationFrameObject = newLoop.getScheduler();
 
     return newLoop;
   }
@@ -853,16 +845,16 @@ abstract class RecorderCapture extends RecorderMedia {
     loop.start();
   }
 
-  private setAnimationFrameObject(newObj: RecorderAnimationFrameApi) {
+  private setAnimationFrameObject(newObj: FrameScheduler) {
     /*
-     * Restart the loop for the new frame scheduler to take effect. See:
-     * https://github.com/hapticdata/animitter/issues/5#issuecomment-292019168
+     * Restart the loop for the new frame scheduler to take effect. Stopping cancels
+     * the request still pending with the old scheduler, so no stale frame follows.
      */
     if (this.loop) {
       const isRecording = this.isRecording();
 
       this.loop.stop();
-      this.loop.setRequestAnimationFrameObject(newObj);
+      this.loop.setScheduler(newObj);
 
       if (isRecording) {
         this.loop.start();
@@ -895,7 +887,7 @@ abstract class RecorderCapture extends RecorderMedia {
         wantedInterval - processingTime,
       );
 
-    const cancel = (id?: number) => {
+    const cancel = (id: number) => {
       window.clearTimeout(id);
     };
 

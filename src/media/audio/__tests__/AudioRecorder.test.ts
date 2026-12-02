@@ -1,9 +1,9 @@
-import AudioSample from "audio-sample";
 import type { Mock } from "vitest";
 
 import mergeWithDefaultOptions from "../../../util/options/mergeWithDefaultOptions";
 import AudioRecorder from "../AudioRecorder";
 import { AUDIO_RECORDER_PROCESSOR_NAME } from "../AudioRecorderWorklet";
+import encodePcm16 from "../encodePcm16";
 
 interface FakeAudioWorkletNode {
   readonly connect: Mock<(destination: AudioNode) => void>;
@@ -262,18 +262,16 @@ describe("AudioRecorder", () => {
     await expect(recorder.init(STREAM)).rejects.toThrow("Webcam has no audio");
   });
 
-  it("forwards the unchanged PCM payload while user media is recording", async () => {
+  it("forwards the encoded PCM payload while user media is recording", async () => {
     const recorder = createRecorder();
-    const callback = vi.fn<(sample: AudioSample) => void>();
+    const callback = vi.fn<(pcmBytes: Uint8Array) => void>();
     const samples = new Float32Array([-1, -0.5, 0, 0.25, 1]);
     await recorder.init(STREAM);
     recorder.record(callback);
 
     getWorklet().port.onmessage?.(createAudioEvent(1, samples));
 
-    expect(callback.mock.calls.map(([sample]) => sample.toBuffer())).toEqual([
-      new AudioSample(samples).toBuffer(),
-    ]);
+    expect(callback.mock.calls).toEqual([[encodePcm16(samples)]]);
   });
 
   it.each([

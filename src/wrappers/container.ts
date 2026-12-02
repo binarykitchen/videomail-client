@@ -1,6 +1,5 @@
 import "./../styles/main.styl";
 
-import Visibility from "document-visibility";
 import purify from "dompurify";
 
 import type { FormMethodType } from "../api/http/FormMethod";
@@ -50,7 +49,6 @@ export interface UnloadParams {
 }
 
 class Container extends Despot {
-  private readonly visibility = Visibility();
   private readonly htmlElement = document.querySelector("html");
 
   private readonly visuals: Visuals;
@@ -69,11 +67,36 @@ class Container extends Despot {
   private built = false;
   // Separate from built: a failed build must not register the same listeners again.
   private eventsInitialized = false;
-  private stopListeningToVisibility?: (() => void) | undefined;
 
   private readonly handleWindowResize = () => {
     if (this.built) {
       this.emit("WINDOW_RESIZE", "container");
+    }
+  };
+
+  /*
+   * The browser's own Page Visibility API, instead of document-visibility from 2016.
+   * That library never removed its document listener, so every client left one behind.
+   */
+  private readonly handleVisibilityChange = () => {
+    // built? see https://github.com/binarykitchen/videomail.io/issues/326
+    if (!this.built) {
+      return;
+    }
+
+    if (document.hidden) {
+      if (isAutoPauseEnabled(this.options)) {
+        this.suspend();
+      }
+
+      this.emit("INVISIBLE");
+    } else {
+      this.recoverConnection();
+      if (this.shouldRecoverCameraWhenVisible()) {
+        void this.recoverCamera();
+      }
+
+      this.emit("VISIBLE");
     }
   };
 
@@ -335,25 +358,7 @@ class Container extends Despot {
     }
 
     if (!playerOnly) {
-      this.stopListeningToVisibility = this.visibility.onChange((visible) => {
-        // built? see https://github.com/binarykitchen/videomail.io/issues/326
-        if (this.built) {
-          if (visible) {
-            this.recoverConnection();
-            if (this.shouldRecoverCameraWhenVisible()) {
-              void this.recoverCamera();
-            }
-
-            this.emit("VISIBLE");
-          } else {
-            if (isAutoPauseEnabled(this.options)) {
-              this.suspend();
-            }
-
-            this.emit("INVISIBLE");
-          }
-        }
-      });
+      document.addEventListener("visibilitychange", this.handleVisibilityChange);
     }
 
     if (this.options.enableSpace) {
@@ -444,9 +449,7 @@ class Container extends Despot {
     window.removeEventListener("resize", this.handleWindowResize);
     window.removeEventListener("pagehide", this.handlePageHide);
     this.containerElement?.removeEventListener("keydown", this.handleKeyDown);
-
-    this.stopListeningToVisibility?.();
-    this.stopListeningToVisibility = undefined;
+    document.removeEventListener("visibilitychange", this.handleVisibilityChange);
   }
 
   private hideMySelf() {

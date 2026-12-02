@@ -16,6 +16,7 @@ import getWebSocketDiagnostic from "./diagnostic/getWebSocketDiagnostic";
 import getSocketUrl from "./getSocketUrl";
 import RecorderStreamWriter, { PIPE_SYMBOL } from "./RecorderStreamWriter";
 import SocketStream, { type SocketCloseDetails } from "./stream/SocketStream";
+import encodeJson from "./stream/util/encodeJson";
 
 type ConnectionFailureReason = "timeout" | "closed" | "error";
 type RecorderOutgoingCommandArgs = VideomailCommandArgs | RecordingStats;
@@ -207,7 +208,8 @@ abstract class RecorderConnection extends RecorderStreamWriter {
 
     this.pingInterval = window.setInterval(() => {
       this.options.logger.debug("Recorder: pinging...");
-      this.writeStream(Buffer.from(""));
+      // An empty binary message keeps the socket alive. No Node Buffer needed for that.
+      this.writeStream(new Uint8Array(0));
     }, this.options.timeouts.pingInterval);
   }
 
@@ -670,8 +672,9 @@ abstract class RecorderConnection extends RecorderStreamWriter {
        * }
        */
 
+      // UTF-8 JSON bytes, which browsers send natively, unlike Node's Buffer.
       this.writeStream(
-        Buffer.from(JSON.stringify(commandObj)),
+        encodeJson(commandObj),
         cb
           ? {
               onFlushedCallback: () => {

@@ -1,15 +1,14 @@
-import AudioSample from "audio-sample";
-import isPOT from "is-power-of-two";
-
 import type { VideomailClientOptions } from "../../types/options";
 import type { DespotEmitter } from "../../util/Despot";
 import Despot from "../../util/Despot";
 import createError from "../../util/error/createError";
+import isPowerOfTwo from "../../util/isPowerOfTwo";
 import type UserMedia from "../../wrappers/visuals/userMedia";
 import registerAudioRecorderProcessor, {
   AUDIO_RECORDER_PROCESSOR_NAME,
 } from "./AudioRecorderWorklet";
 import canUseAudioWorklet from "./canUseAudioWorklet";
+import encodePcm16 from "./encodePcm16";
 import isAudioSamplesMessage from "./isAudioSamplesMessage";
 import type { AudioSamplesMessage } from "./types";
 
@@ -18,7 +17,8 @@ const DEFAULT_BUFFER_SIZE = 2048;
 const MIN_BUFFER_SIZE = 256;
 const MAX_BUFFER_SIZE = 16_384;
 
-export type AudioProcessCB = (audioSample: AudioSample) => void;
+// Receives each batch as 16-bit PCM bytes, ready for the WebSocket.
+export type AudioProcessCB = (pcmBytes: Uint8Array) => void;
 
 class AudioRecorder extends Despot {
   private readonly userMedia: Pick<UserMedia, "isRecording" | "isPaused">;
@@ -66,7 +66,7 @@ class AudioRecorder extends Despot {
       Number.isInteger(bufferSize) &&
       bufferSize >= MIN_BUFFER_SIZE &&
       bufferSize <= MAX_BUFFER_SIZE &&
-      isPOT(bufferSize);
+      isPowerOfTwo(bufferSize);
 
     if (!validBufferSize) {
       throw createError({
@@ -129,7 +129,7 @@ class AudioRecorder extends Despot {
       return;
     }
 
-    callback(new AudioSample(message.samples));
+    callback(encodePcm16(message.samples));
   }
 
   // Late batches from an earlier take, or empty ones, must not reach the recording.

@@ -1,5 +1,3 @@
-import type AudioSample from "audio-sample";
-
 import RecorderConnection from "../../../api/websockets/RecorderConnection";
 import stopMediaStream from "../../../media/video/stopMediaStream";
 import type { VideomailUserMediaReadyParams } from "../../../types/events/params";
@@ -53,7 +51,8 @@ abstract class RecorderMedia extends RecorderConnection {
   protected facingMode: ConstrainDOMString;
 
   protected abstract onUserMediaReady(params?: VideomailUserMediaReadyParams): void;
-  protected abstract onAudioSample(audioSample: AudioSample): void;
+  // 16-bit PCM bytes, encoded by the audio recorder.
+  protected abstract onAudioSample(pcmBytes: Uint8Array): void;
   protected abstract record(): void;
   protected abstract pause(): void;
   protected abstract resume(): void;

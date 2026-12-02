@@ -1,6 +1,5 @@
 import path from "node:path";
 
-import { pluginNodePolyfill } from "@rsbuild/plugin-node-polyfill";
 import { pluginStylus } from "@rsbuild/plugin-stylus";
 import { RsdoctorRspackPlugin } from "@rsdoctor/rspack-plugin";
 import { defineConfig } from "@rslib/core";
@@ -73,7 +72,8 @@ export default defineConfig({
     },
     tsconfigPath: tsConfig,
   },
-  plugins: [pluginStylus(), pluginNodePolyfill()],
+  // No Node polyfills: browser code sticks to Web APIs, so bundles stay lean.
+  plugins: [pluginStylus()],
   tools: {
     htmlPlugin: false,
     rspack: (_config, { appendPlugins }) => {

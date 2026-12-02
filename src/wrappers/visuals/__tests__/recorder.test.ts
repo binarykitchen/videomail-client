@@ -32,7 +32,7 @@ interface RecorderInternals {
   draw: (deltaTime: number, elapsedTime: number) => void;
   writeStream(buffer: Buffer): void;
   executeCommand(command: VideomailCommand): void;
-  onAudioSample(audioSample: { toBuffer: () => Buffer }): void;
+  onAudioSample(pcmBytes: Uint8Array): void;
   handleStreamDrain(stream: {
     destroyed: boolean;
     write(buffer: Uint8Array, onFlushed?: () => void): boolean;
@@ -65,10 +65,7 @@ interface RecorderInternals {
   getIntervalSum(): number;
   getAvgFps(): number | undefined;
   userMedia?: UserMedia;
-  loop?: Pick<
-    RecorderLoop,
-    "complete" | "dispose" | "isRunning" | "on" | "start" | "stop"
-  >;
+  loop?: Pick<RecorderLoop, "dispose" | "isRunning" | "start" | "stop">;
 }
 
 function createFixture() {
@@ -120,7 +117,6 @@ function recordFrames(width = 320, height = 240) {
   internals.userMedia = userMedia;
   internals.userMediaLoaded = true;
   internals.loop = {
-    on: vi.fn(),
     isRunning: vi.fn(() => false),
     start: vi.fn(),
     stop: vi.fn(),
@@ -212,7 +208,6 @@ function createRecoveryFixture() {
   if (!loop) {
     throw new Error("Expected a recorder loop");
   }
-  loop.complete = vi.fn();
   const stoppedTrack = vi.fn();
   const stream = { getTracks: () => [{ stop: stoppedTrack }] } as unknown as MediaStream;
   const getUserMedia = vi.fn(() => Promise.resolve(stream));
@@ -470,7 +465,6 @@ describe("Recorder", () => {
       stop: () => {
         running = false;
       },
-      on: vi.fn(),
       dispose: vi.fn(),
     };
     const stream = createFakeStream(() => false);
@@ -1762,7 +1756,7 @@ describe("Recorder", () => {
       writeCount++;
       return writeCount > 1;
     });
-    internals.loop = { ...loop, on: vi.fn(), dispose: vi.fn() };
+    internals.loop = { ...loop, dispose: vi.fn() };
     internals.recordingActive = true;
     internals.stream = stream;
 
@@ -1805,8 +1799,8 @@ describe("Recorder", () => {
     const firstBuffer = Buffer.from("sample one");
     const secondBuffer = Buffer.from("sample two");
 
-    internals.onAudioSample({ toBuffer: () => firstBuffer });
-    internals.onAudioSample({ toBuffer: () => secondBuffer });
+    internals.onAudioSample(firstBuffer);
+    internals.onAudioSample(secondBuffer);
     const buffersBeforeDrain = [...writtenBuffers];
     const samplesCount = internals.samplesCount;
 

@@ -9,9 +9,6 @@ interface ContainerInternals {
   options: ReturnType<typeof mergeWithDefaultOptions>;
   emit: (eventName: "ERROR", params: { exc: unknown }) => void;
   emitter: { events: Partial<Record<string, unknown[]>> };
-  visibility: {
-    onChange: (listener: (visible: boolean) => void) => () => void;
-  };
   visuals: {
     pauseOrResume: () => void;
     recordOrStop: () => void;
@@ -36,6 +33,15 @@ function getInternals(container: Container) {
   return container as unknown as ContainerInternals;
 }
 
+// Fires the browser's own visibilitychange event, with document.hidden to match.
+function changeVisibility(visible: boolean) {
+  vi.spyOn(document, "hidden", "get").mockReturnValue(!visible);
+  document.dispatchEvent(new Event("visibilitychange"));
+}
+
+// Built containers listen on the document, so each test unloads its own afterwards.
+const visibilityContainers = new Set<Container>();
+
 function createVisibilityFixture(enableAutoPause = true, loadUserMediaOnRecord = false) {
   const container = new Container(
     mergeWithDefaultOptions({
@@ -44,20 +50,13 @@ function createVisibilityFixture(enableAutoPause = true, loadUserMediaOnRecord =
       loadUserMediaOnRecord,
     }),
   );
-  const visibility: { change?: (visible: boolean) => void } = {};
-  const unsubscribe = vi.fn();
-  vi.spyOn(getInternals(container).visibility, "onChange").mockImplementation(
-    (listener) => {
-      visibility.change = listener;
-      return unsubscribe;
-    },
-  );
   const pause = vi.spyOn(container, "pause").mockImplementation(() => undefined);
   const resume = vi.spyOn(container, "resume").mockImplementation(() => undefined);
   const recover = vi.spyOn(container, "recoverCamera").mockResolvedValue(true);
   container.build();
+  visibilityContainers.add(container);
 
-  return { container, pause, resume, recover, unsubscribe, visibility };
+  return { container, pause, resume, recover, visibility: { change: changeVisibility } };
 }
 
 function buildExternalSubmitFixture(
@@ -129,6 +128,10 @@ function createSpaceKeyEvent(options: KeyboardEventInit = {}) {
 
 describe("Container", () => {
   afterEach(() => {
+    visibilityContainers.forEach((container) => {
+      container.unload();
+    });
+    visibilityContainers.clear();
     document.body.innerHTML = "";
     document.documentElement.classList.remove("wait");
     vi.restoreAllMocks();
@@ -142,7 +145,7 @@ describe("Container", () => {
       vi.spyOn(container, "isPaused").mockReturnValue(state === "paused");
       vi.spyOn(container, "isCountingDown").mockReturnValue(state === "countdown");
 
-      visibility.change?.(false);
+      visibility.change(false);
 
       expect(pause).toHaveBeenCalledOnce();
     },
@@ -152,7 +155,7 @@ describe("Container", () => {
     const { container, visibility, resume, recover } = createVisibilityFixture();
     vi.spyOn(container, "isCountingDown").mockReturnValue(true);
 
-    visibility.change?.(true);
+    visibility.change(true);
 
     expect({
       recoveries: recover.mock.calls.length,
@@ -163,7 +166,7 @@ describe("Container", () => {
   it("does not bypass lazy camera consent when the app foregrounds", () => {
     const { visibility, recover } = createVisibilityFixture(true, true);
 
-    visibility.change?.(true);
+    visibility.change(true);
 
     expect(recover).not.toHaveBeenCalled();
   });
@@ -174,7 +177,7 @@ describe("Container", () => {
       .spyOn(container, "recoverConnection")
       .mockImplementation(() => undefined);
 
-    visibility.change?.(true);
+    visibility.change(true);
 
     expect({
       connections: recoverConnection.mock.calls.length,
@@ -186,7 +189,7 @@ describe("Container", () => {
     const { container, visibility, recover } = createVisibilityFixture(true, true);
     vi.spyOn(getInternals(container).visuals, "isUserMediaLoaded").mockReturnValue(true);
 
-    visibility.change?.(true);
+    visibility.change(true);
 
     expect(recover).toHaveBeenCalledExactlyOnceWith();
   });
@@ -194,8 +197,8 @@ describe("Container", () => {
   it("leaves automatic lifecycle handling disabled when configured", () => {
     const { visibility, pause, recover } = createVisibilityFixture(false);
 
-    visibility.change?.(false);
-    visibility.change?.(true);
+    visibility.change(false);
+    visibility.change(true);
 
     expect({
       pauses: pause.mock.calls.length,
@@ -322,11 +325,16 @@ describe("Container", () => {
   });
 
   it("removes the visibility listener when unloaded", () => {
-    const { container, unsubscribe } = createVisibilityFixture();
+    const addEventListener = vi.spyOn(document, "addEventListener");
+    const removeEventListener = vi.spyOn(document, "removeEventListener");
+    const { container } = createVisibilityFixture();
+    const listener = addEventListener.mock.calls.find(
+      ([type]) => type === "visibilitychange",
+    )?.[1];
 
     container.unload();
 
-    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(removeEventListener).toHaveBeenCalledWith("visibilitychange", listener);
   });
 
   it("submits captured frame dimensions rather than stopped-media or viewport dimensions", async () => {
