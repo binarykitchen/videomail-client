@@ -93,7 +93,11 @@ export default defineConfig([
     name: "general language options",
     files: ALL_FILES,
     languageOptions: {
-      // Leave room for older devices and browsers that have not been updated.
+      /*
+       * Only tunes a few ESLint rules and the globals of plain JS files. TypeScript
+       * parses newer syntax regardless, so this can't protect older browsers: the
+       * build's browser target is BROWSER_TARGETS in rslib.config.ts.
+       */
       ecmaVersion: 2020,
       globals: {
         ...globals.browser,

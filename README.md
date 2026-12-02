@@ -379,7 +379,7 @@ Recording needs a secure context (`https://` or localhost), plus:
 - Canvas
 - AudioWorklet, if audio is enabled
 
-Current evergreen desktop and mobile browsers are supported. Internet Explorer is not.
+All builds compile to Chrome 87, Edge 88, Firefox 78 and Safari 14 syntax. At runtime, the bundled error serialiser needs `Object.hasOwn`, which raises the floor to Chrome 93, Edge 93, Firefox 92 and Safari 15.4, on desktop and mobile. The ESM build leaves its dependencies to your bundler. Internet Explorer is not supported.
 
 See [Can I Use: Media Capture from DOM Elements](https://caniuse.com/stream) and test the [live demo](#live-demo) in the browsers required by your integration.
 

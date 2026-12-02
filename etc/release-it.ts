@@ -14,7 +14,8 @@ const config: Config = {
       "node --run audit",
       "node --run test",
     ],
-    "after:bump": "node --run build:prod",
+    // Check the packed exports and types before the release goes out, like CI does.
+    "after:bump": ["node --run build:prod", "node --run lint:package"],
   },
 };
 

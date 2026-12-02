@@ -46,8 +46,12 @@ jobs:
           - name: 🔎 Check types
             run: node --run types
 
-          - name: 🔨 Build
-            run: node --run build:prod
+          - name: 🔨 Build and check the package
+            # Builds first, then checks the packed exports and types for every consumer:
+            # ESM, CommonJS and older resolvers. A broken exports map fails here, not in apps.
+            run: |
+              node --run build:prod
+              node --run lint:package
 
           - name: 🔎 Audit (detect vulnerabilities)
             run: node --run audit

@@ -42,7 +42,9 @@ Videos are stored on the Videomail server, not on the browser or mobile device. 
 
 ## Bundler
 
-The Rust-based rslib bundler compiles TypeScript to JavaScript and bundles the source for distribution. Its configuration is in the root `rslib.config.ts`.
+The Rust-based rslib bundler compiles TypeScript to JavaScript and bundles the source for distribution. Its configuration is in the root `rslib.config.ts`, including `BROWSER_TARGETS`, the one syntax floor for all three builds. Runtime APIs aren't polyfilled, so the README's browser compatibility section lists the higher runtime floor, too.
+
+After a build, `npm run lint:package` checks the packed exports and type declarations with publint and arethetypeswrong.
 
 ## Video Recording Specs
 
@@ -82,7 +84,7 @@ We also use [Chromatic](https://www.chromatic.com) to catch visual changes betwe
 
 ## Validation
 
-Run `npm run quality` before handover. It runs the unit tests, Prettier, ESLint, the type check and the dependency audit. CI runs the same checks, plus the production build and Chromatic.
+Run `npm run quality` before handover. It runs the unit tests, Prettier, ESLint, the type check and the dependency audit. CI runs the same checks, plus the production build with its package check, and Chromatic.
 
 `npm run prettier` doesn't cover Markdown. VS Code formats it with Prettier on save; check edited Markdown with `node_modules/.bin/prettier --check <file>`.
 

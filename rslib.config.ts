@@ -15,11 +15,31 @@ const srcDir = resolvePath("src");
 const tsConfig = resolvePath("tsconfig.build.json");
 const tsEntry = resolvePath(path.join(srcDir, "index.ts"));
 
+/*
+ * One syntax floor for all three builds, Rsbuild's own web defaults 🌐
+ *
+ * They used to drift apart: CJS was ES2015, ESM claimed ES2020 yet kept ES2021
+ * syntax, and UMD had no target at all, so it shipped ES2022 class fields.
+ *
+ * Runtime APIs aren't polyfilled. serialize-error's Object.hasOwn raises the real
+ * floor to Chrome 93, Edge 93, Firefox 92 and Safari 15.4; the README's browser
+ * compatibility section says so.
+ */
+const BROWSER_TARGETS = ["chrome >= 87", "edge >= 88", "firefox >= 78", "safari >= 14"];
+
+/*
+ * The CJS and UMD builds bundle our dependencies, so their syntax has to meet
+ * BROWSER_TARGETS, too. Rsbuild skips node_modules by default, which let
+ * non-error's private methods and nanoevents' ||= through. Our few dependencies
+ * compile quickly, and this keeps holding should one of them update.
+ */
+const BUNDLED_DEPENDENCIES = [/[\\/]node_modules[\\/]/u];
+
 export default defineConfig({
   lib: [
     {
       format: "esm",
-      syntax: "es2020",
+      syntax: BROWSER_TARGETS,
       dts: true,
       output: {
         distPath: {
@@ -29,7 +49,15 @@ export default defineConfig({
     },
     {
       format: "cjs",
-      syntax: "es2015",
+      syntax: BROWSER_TARGETS,
+      // CommonJS needs its own .d.cts declarations: given the ESM ones, TypeScript
+      // treats require() of this package as an ESM import and fails.
+      dts: {
+        autoExtension: true,
+      },
+      source: {
+        include: BUNDLED_DEPENDENCIES,
+      },
       output: {
         // Bundle dependencies so consumers need no extra require() calls.
         autoExternal: false,
@@ -46,6 +74,10 @@ export default defineConfig({
     {
       format: "umd",
       umdName: "VideomailClient",
+      syntax: BROWSER_TARGETS,
+      source: {
+        include: BUNDLED_DEPENDENCIES,
+      },
       output: {
         // Bundle dependencies so consumers need no extra require() calls.
         autoExternal: false,
