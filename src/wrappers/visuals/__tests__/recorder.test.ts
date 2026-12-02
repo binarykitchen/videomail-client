@@ -1398,6 +1398,50 @@ describe("Recorder", () => {
     },
   );
 
+  // A crawler never connects, but a misdetected person must see why, and we must hear of it.
+  it("raises a recoverable crawler error instead of connecting", async () => {
+    const { recorder } = createFixture();
+    const sockets = stubWebSockets();
+    vi.stubGlobal("navigator", {
+      userAgent:
+        "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      webdriver: false,
+    });
+    const reported = vi.fn();
+    recorder.on("ERROR", reported);
+
+    (recorder as unknown as RecorderInternals).initSocket();
+    await Promise.resolve();
+
+    expect({
+      sockets: sockets.length,
+      recoverable: reported.mock.calls[0]?.[0].recoverable,
+      message: reported.mock.calls[0]?.[0].err.message,
+    }).toEqual({
+      sockets: 0,
+      recoverable: true,
+      message: expect.stringMatching(/^Automated crawler:/u),
+    });
+  });
+
+  it("drops the crawler error when the recorder unloads first", async () => {
+    const { recorder } = createFixture();
+    buildWithoutConnecting(recorder);
+    const internals = recorder as unknown as RecorderInternals;
+    internals.connected = false;
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 HeadlessChrome/152.0.0.0 Safari/537.36",
+      webdriver: false,
+    });
+    const emit = vi.spyOn(internals, "emit");
+
+    internals.initSocket();
+    recorder.unload();
+    await Promise.resolve();
+
+    expect(emit.mock.calls.map(([eventName]) => eventName)).not.toContain("ERROR");
+  });
+
   it("still reports a failure before any connection was established", () => {
     const { options, recorder } = createFixture();
     options.reportErrors = false;

@@ -32,7 +32,11 @@ export interface VideomailErrorParams {
   exc?: unknown;
   // Normalized error details, when available.
   err?: VideomailError;
-  // True for submission failures: keep the take and restore the form for retry.
+  /*
+   * True when the error must not lock the form, so people can carry on:
+   * - Submission failures keep the take and restore the form for retry.
+   * - A detected crawler gets no recording, but can still send a text-only message.
+   */
   recoverable?: boolean | undefined;
 }
 

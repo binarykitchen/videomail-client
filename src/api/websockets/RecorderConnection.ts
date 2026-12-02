@@ -383,6 +383,39 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     );
   }
 
+  /*
+   * A detected crawler gets no connection, but it mustn't fail silently any more 🤖
+   *
+   * Real people can be misdetected, like CUBOT phones once were, and were left with
+   * a recorder that never got ready. So this raises an ERROR, which the container
+   * shows and reports:
+   *
+   * - Recoverable, so the notice doesn't lock the host form: people can still send
+   *   a text-only message.
+   * - Its message starts like our other crawler errors, so the server can keep it
+   *   out of email alerts while still logging it.
+   * - Raised after the current build or record call, so the form still finishes
+   *   building and keeps handling submissions.
+   */
+  private raiseAutomatedUserAgentError(
+    automation: ReturnType<typeof getAutomationSignals>,
+  ) {
+    const err = createError({
+      message: "Automated crawler: recording is switched off in this browser",
+      explanation:
+        "This browser looks automated, like a search engine robot, so recording is switched off here. If you're a person, sorry about that! Please try another browser.",
+      options: this.options,
+      // The full user agent shows which part looked automated, should it be a mistake.
+      cause: { automation, transportStage: "skipped", userAgent: navigator.userAgent },
+    });
+
+    queueMicrotask(() => {
+      if (!this.unloaded) {
+        this.emit("ERROR", { err, recoverable: true });
+      }
+    });
+  }
+
   protected initSocket(cb?: () => void) {
     if (this.connected) {
       this.options.logger.debug(
@@ -403,13 +436,14 @@ abstract class RecorderConnection extends RecorderStreamWriter {
 
     this.reconnectTimeout.clear();
 
-    // Skip known crawlers to avoid connection reports from non-recording clients.
+    // Crawlers can't record, so they never get a connection.
     const automation = getAutomationSignals();
     if (automation.userAgentMatched) {
       this.connecting = false;
       this.options.logger.debug(
         "Recorder: skipping web socket connection for an automated crawler",
       );
+      this.raiseAutomatedUserAgentError(automation);
       return;
     }
 

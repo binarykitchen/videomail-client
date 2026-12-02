@@ -68,6 +68,7 @@
     "dompurify": "3.5.0",
     "get-form-data": "3.0.0",
     "is-power-of-two": "1.0.0",
+    "isbot": "5.2.4",
     "nanoevents": "10.0.0",
     "serialize-error": "13.1.0",
     "type-fest": "5.10.0"
