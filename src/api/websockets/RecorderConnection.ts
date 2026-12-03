@@ -7,6 +7,7 @@ import type { DespotEmitter } from "../../util/Despot";
 import createError from "../../util/error/createError";
 import getEventDetails from "../../util/error/getEventDetails";
 import getAutomationSignals from "../../util/getAutomationSignals";
+import isChromatic from "../../util/isChromatic";
 import isEvent from "../../util/isEvent";
 import pretty from "../../util/string/pretty";
 import summarize from "../../util/string/summarize";
@@ -440,15 +441,20 @@ abstract class RecorderConnection extends RecorderStreamWriter {
 
     this.reconnectTimeout.clear();
 
-    // Crawlers can't record, so they never get a connection.
-    const automation = getAutomationSignals();
-    if (automation.userAgentMatched) {
-      this.stopConnecting();
-      this.options.logger.debug(
-        "Recorder: skipping web socket connection for an automated crawler",
-      );
-      this.raiseAutomatedUserAgentError(automation);
-      return;
+    if (!isChromatic()) {
+      // Not Chromatic, continue with normal connection flow.
+    } else {
+      // Crawlers can't record, so they never get a connection.
+      const automation = getAutomationSignals();
+
+      if (automation.userAgentMatched) {
+        this.stopConnecting();
+        this.options.logger.debug(
+          "Recorder: skipping web socket connection for an automated crawler",
+        );
+        this.raiseAutomatedUserAgentError(automation);
+        return;
+      }
     }
 
     this.connectionPhase = "connecting";
