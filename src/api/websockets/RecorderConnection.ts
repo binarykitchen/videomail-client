@@ -441,12 +441,12 @@ abstract class RecorderConnection extends RecorderStreamWriter {
 
     this.reconnectTimeout.clear();
 
+    const automation = getAutomationSignals();
+
     if (!isChromatic()) {
       // Not Chromatic, continue with normal connection flow.
     } else {
       // Crawlers can't record, so they never get a connection.
-      const automation = getAutomationSignals();
-
       if (automation.userAgentMatched) {
         this.stopConnecting();
         this.options.logger.debug(
