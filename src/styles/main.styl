@@ -94,20 +94,26 @@ green-color         = #00d814
         font-size 150%
 
     .facingMode
-        right .7em
-        bottom .6em
-        background rgba(30, 30, 30, .5)
-        color rgba(245, 245, 245, .9)
-        font-family monospace
+        right 10px
+        bottom 10px
+        box-sizing border-box
+        min-width 44px
+        min-height 44px
+        padding 6px 8px
         border none
-        padding .1em .3em
-        font-size 1.2em
+        border-radius 8px
+        background rgba(30, 30, 30, .85)
+        color white
+        font-family monospace
+        font-size 30px
+        line-height 1
+        text-align center
         z-index 10
-        transition all .2s ease
+        transition background-color .2s ease
 
         &:hover
-          background rgba(50, 50, 50, .7)
-          cursor pointer
+            background rgba(50, 50, 50, .9)
+            cursor pointer
 
         // Keyboard users must see where focus is (WCAG 2.4.7). Mouse clicks
         // don't match :focus-visible, so they get no ring.
