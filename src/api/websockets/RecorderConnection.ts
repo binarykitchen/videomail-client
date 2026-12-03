@@ -443,8 +443,8 @@ abstract class RecorderConnection extends RecorderStreamWriter {
 
     const automation = getAutomationSignals();
 
-    if (!isChromatic()) {
-      // Not Chromatic, continue with normal connection flow.
+    if (isChromatic()) {
+      // Allow chromatic to record, so we don't block it.
     } else {
       // Crawlers can't record, so they never get a connection.
       if (automation.userAgentMatched) {
