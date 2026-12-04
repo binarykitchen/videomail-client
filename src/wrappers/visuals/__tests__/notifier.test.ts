@@ -216,19 +216,43 @@ describe("Notifier", () => {
     );
   });
 
-  it("shows combined audio and video progress", () => {
+  // After Stop, the "Teleporting …" notice shows how much the server has confirmed.
+  it("shows combined audio and video progress in whole percentages", () => {
     const { element, notifier, options } = createFixture();
     options.audio.enabled = true;
     notifier.build();
+    emit(notifier, "STOPPING", {});
 
     emit(notifier, "PROGRESS", {
-      frameProgress: "50%",
-      sampleProgress: "25%",
+      frameProgress: "50.75%",
+      sampleProgress: "25.5%",
     });
 
     expect(element.querySelector(".explanation")?.textContent).toBe(
       "Video: 50%, Audio: 25%",
     );
+  });
+
+  it("leaves the hidden notice alone while recording", () => {
+    const { element, notifier } = createFixture();
+    notifier.build();
+
+    emit(notifier, "PROGRESS", { frameProgress: "50.75%" });
+
+    expect(element.querySelector(".explanation")).toBeNull();
+  });
+
+  // Every rewrite of the live region would be announced again, even with the same text.
+  it("keeps the explanation untouched while the whole percentage stays the same", () => {
+    const { element, notifier } = createFixture();
+    notifier.build();
+    emit(notifier, "STOPPING", {});
+    emit(notifier, "PROGRESS", { frameProgress: "87.23%" });
+    const textNode = element.querySelector(".explanation")?.firstChild;
+
+    emit(notifier, "PROGRESS", { frameProgress: "87.91%" });
+
+    expect(element.querySelector(".explanation")?.firstChild).toBe(textNode);
   });
 
   it("applies an entertainment background class", () => {

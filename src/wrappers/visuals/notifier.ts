@@ -40,6 +40,16 @@ interface NotifierError {
   message: string;
 }
 
+/*
+ * "87.23%" becomes "87%" for the notice. Rounding down keeps 100% for when everything is
+ * really confirmed. The PROGRESS event keeps its two decimals for host apps.
+ */
+function toWholePercent(progress: string) {
+  const percent = Number.parseFloat(progress);
+
+  return Number.isFinite(percent) ? `${Math.floor(percent)}%` : progress;
+}
+
 class Notifier extends Despot {
   private readonly visuals: Visuals;
 
@@ -89,20 +99,50 @@ class Notifier extends Despot {
     this.notify("Loading webcam …");
   }
 
+  /*
+   * Progress arrives for every confirmed frame and audio batch, up to 40 times a second 📈
+   * The notice is an atomic live region, so each rewrite has screen readers and braille
+   * displays announce all of it again. Hidden notices skip the DOM work, whole percentages
+   * change far less often than two decimals, and unchanged text stays as it is.
+   */
   private onProgress(frameProgress: string, sampleProgress?: string) {
-    let overallProgress: string;
+    // While recording, the notice is hidden and nobody can see the progress.
+    if (!this.isVisible()) {
+      return;
+    }
 
-    if (isAudioEnabled(this.options)) {
-      overallProgress = `Video: ${frameProgress}`;
+    const overallProgress = this.formatProgress(frameProgress, sampleProgress);
 
-      if (sampleProgress) {
-        overallProgress += `, Audio: ${sampleProgress}`;
-      }
-    } else {
-      overallProgress = frameProgress;
+    if (this.isShowingExplanation(overallProgress)) {
+      return;
     }
 
     this.setExplanation(overallProgress);
+  }
+
+  private formatProgress(frameProgress: string, sampleProgress?: string) {
+    const videoProgress = toWholePercent(frameProgress);
+
+    if (!isAudioEnabled(this.options)) {
+      return videoProgress;
+    }
+
+    let overallProgress = `Video: ${videoProgress}`;
+
+    if (sampleProgress) {
+      overallProgress += `, Audio: ${toWholePercent(sampleProgress)}`;
+    }
+
+    return overallProgress;
+  }
+
+  // The same text on screen already: writing it again would only repeat the announcement.
+  private isShowingExplanation(explanation: string) {
+    return Boolean(
+      this.explanationElement &&
+      !isHidden(this.explanationElement) &&
+      this.explanationElement.textContent === explanation,
+    );
   }
 
   private onBeginVideoEncoding() {
