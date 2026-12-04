@@ -11,8 +11,18 @@ describe("FacingMode", () => {
 
     expect(element.querySelector<HTMLButtonElement>(".facingMode")).toMatchObject({
       style: expect.objectContaining({ display: "none" }),
-      textContent: "⤾",
     });
+  });
+
+  it("renders a decorative SVG for the camera-switch icon", () => {
+    const { element, visuals } = createVisuals();
+    const facingMode = new FacingMode(visuals, mergeWithDefaultOptions());
+
+    facingMode.build();
+
+    expect(
+      element.querySelector(".facingMode > svg[aria-hidden='true'] > path"),
+    ).toBeInstanceOf(SVGElement);
   });
 
   it("shows the camera-switch button", () => {

@@ -6,6 +6,35 @@ import hideElement from "../../../../util/html/hideElement";
 import showElement from "../../../../util/html/showElement";
 import type Visuals from "../../../visuals";
 
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
+function createSwitchCameraIcon(ownerDocument: Document) {
+  const icon = ownerDocument.createElementNS(SVG_NAMESPACE, "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("width", "24");
+  icon.setAttribute("height", "24");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("focusable", "false");
+  icon.setAttribute("pointer-events", "none");
+  icon.style.display = "block";
+  icon.style.margin = "0 auto";
+
+  const curves = ownerDocument.createElementNS(SVG_NAMESPACE, "path");
+  curves.setAttribute("d", "M6 7 A8 8 0 0 1 20 12 M18 17 A8 8 0 0 1 4 12");
+  curves.setAttribute("fill", "none");
+  curves.setAttribute("stroke", "currentColor");
+  curves.setAttribute("stroke-width", "1.75");
+  curves.setAttribute("stroke-linecap", "round");
+
+  const arrowheads = ownerDocument.createElementNS(SVG_NAMESPACE, "path");
+  arrowheads.setAttribute("d", "M16.5 11 H23.5 L20 16 Z M0.5 13 H7.5 L4 8 Z");
+  arrowheads.setAttribute("fill", "currentColor");
+
+  icon.append(curves, arrowheads);
+
+  return icon;
+}
+
 class FacingMode extends Despot {
   private readonly visuals: Visuals;
   private facingModeElement?: HTMLElement | null | undefined;
@@ -32,10 +61,9 @@ class FacingMode extends Despot {
 
     // Without a type, a button inside a form submits it, e.g. on Enter.
     button.setAttribute("type", "button");
-    // "⤾" alone means nothing to screen readers, and little to most people.
     button.setAttribute("aria-label", switchCameraLabel);
     button.title = switchCameraLabel;
-    button.textContent = "⤾";
+    button.append(createSwitchCameraIcon(button.ownerDocument));
 
     button.onclick = (e?) => {
       e?.preventDefault();

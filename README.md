@@ -84,6 +84,8 @@ With both `video.width` and `video.height` set and `video.stretch` disabled, the
 
 On desktop, `width: 400` and `height: 300` reserve a 400×300 frame; smaller screens scale it proportionally. Both video elements fill that frame's height, with the whole picture fitted inside rather than cropped.
 
+On mobile, set `video.facingModeButton` to `true` to show the two-arrow camera-switch button once the camera is ready.
+
 **Record again** keeps the frame visible and releases the previous replay before opening the camera for the next take.
 
 On iOS 27 WebKit, the fixed-frame live preview uses a canvas to avoid [a bug that paints the picture too small](https://bugs.webkit.org/show_bug.cgi?id=330932). The source video keeps playing, but only the canvas shows the picture. After switching cameras or returning to the foreground, the canvas waits for drawable frames instead of showing the undersized native picture. iOS apps, Chrome and in-app browsers use the canvas too, because their WebViews report a frozen iOS 18.7 version instead of the real one. iPads with a Mac user agent use it when their WebKit supports Safari 27 features. Older iOS versions still use the video element for preview. The workaround does not change what the recorder captures or how the replay is displayed.
