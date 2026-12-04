@@ -283,7 +283,7 @@ With `enableAutoUnload` (the default), the client releases the camera only once 
 
 ### videomailClient.isRecording()
 
-Returns `true` while a video is being recorded.
+Returns `true` while a video is being recorded, including while a slow upload catches up.
 
 ### videomailClient.isBuilt()
 

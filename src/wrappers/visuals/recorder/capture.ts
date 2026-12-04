@@ -884,12 +884,14 @@ abstract class RecorderCapture extends RecorderMedia {
      * the request still pending with the old scheduler, so no stale frame follows.
      */
     if (this.loop) {
-      const isRecording = this.isRecording();
+      // Not isRecording(): a take waiting for its upload counts as recording, but its
+      // loop must stay stopped until the socket drains.
+      const wasRunning = this.loop.isRunning();
 
       this.loop.stop();
       this.loop.setScheduler(newObj);
 
-      if (isRecording) {
+      if (wasRunning) {
         this.loop.start();
       }
     }
@@ -956,12 +958,26 @@ abstract class RecorderCapture extends RecorderMedia {
      * https://github.com/binarykitchen/videomail.io/issues/296
      */
     return Boolean(
-      this.loop?.isRunning() &&
+      this.isCapturing() &&
       !this.isPaused() &&
       !this.isNotifying() &&
       this.stream &&
       !this.stream.destroyed,
     );
+  }
+
+  // The loop runs, or it waits for the upload to catch up. Either way, the take goes on.
+  private isCapturing() {
+    return Boolean(this.loop?.isRunning()) || this.isWaitingForUpload();
+  }
+
+  /*
+   * Backpressure stops the frame loop until the socket drains, while the take's clock and
+   * audio carry on 🚰 Looking idle there made Space call record() in the middle of a take,
+   * and hiding the page didn't pause it.
+   */
+  private isWaitingForUpload() {
+    return this.recordingActive && this.streamBackpressured && this.resumeAfterDrain;
   }
 
   public getRecordingDimensions() {

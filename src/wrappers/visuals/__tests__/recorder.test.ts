@@ -14,7 +14,7 @@ interface RecorderInternals {
   readonly connected: boolean;
   readonly connecting: boolean;
   blocking: boolean;
-  emit: (event: "SUBMITTING" | "BLOCKING") => void;
+  emit: (event: "SUBMITTING" | "BLOCKING" | "INVISIBLE") => void;
   key?: string;
   stream?: {
     destroyed: boolean;
@@ -81,6 +81,7 @@ function createFixture() {
     checkTimer: vi.fn(),
     getElement: () => element,
     getRatio: vi.fn(() => 0.75),
+    isNotifying: vi.fn(() => false),
     limitHeight: vi.fn((height) => ({ unit: "px", value: height })),
     limitWidth,
   } as unknown as Visuals;
@@ -1835,6 +1836,52 @@ describe("Recorder", () => {
       startsAfterDrain: 1,
       streamBackpressured: false,
     });
+  });
+
+  // Space and auto-pause ask isRecording(), so a stalled take must not look idle to them.
+  it("keeps a take recording while its capture waits for the upload", () => {
+    const { recorder } = recordFrames();
+    const internals = recorder as unknown as RecorderInternals;
+    let running = true;
+    internals.loop = {
+      isRunning: () => running,
+      start: () => {
+        running = true;
+      },
+      stop: () => {
+        running = false;
+      },
+      dispose: vi.fn(),
+    };
+    internals.stream = createFakeStream(() => false);
+
+    internals.writeStream(Buffer.from("frame"));
+
+    expect(recorder.isRecording()).toBe(true);
+  });
+
+  it("keeps a stalled take's capture stopped when the frame scheduler switches", () => {
+    const { recorder } = recordFrames();
+    const internals = recorder as unknown as RecorderInternals;
+    let running = true;
+    const loop = {
+      isRunning: () => running,
+      start: vi.fn(() => {
+        running = true;
+      }),
+      stop: () => {
+        running = false;
+      },
+      dispose: vi.fn(),
+      setScheduler: vi.fn(),
+    };
+    internals.loop = loop;
+    internals.stream = createFakeStream(() => false);
+    internals.writeStream(Buffer.from("frame"));
+
+    internals.emit("INVISIBLE");
+
+    expect(loop.start).not.toHaveBeenCalled();
   });
 
   it("queues audio samples in order while the socket is backpressured", () => {
