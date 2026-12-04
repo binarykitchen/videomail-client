@@ -3,6 +3,7 @@ import type { DespotEmitter } from "../../util/Despot";
 import Despot from "../../util/Despot";
 import createError from "../../util/error/createError";
 import isPowerOfTwo from "../../util/isPowerOfTwo";
+import pretty from "../../util/string/pretty";
 import type UserMedia from "../../wrappers/visuals/userMedia";
 import registerAudioRecorderProcessor, {
   AUDIO_RECORDER_PROCESSOR_NAME,
@@ -264,13 +265,31 @@ class AudioRecorder extends Despot {
       return;
     }
 
-    const shouldRecord =
-      Boolean(this.audioCallback) &&
-      this.userMedia.isRecording() &&
-      !this.userMedia.isPaused();
+    const capturing = this.userMedia.isRecording() && !this.userMedia.isPaused();
+    const shouldRecord = Boolean(this.audioCallback) && capturing;
 
     this.recordingId = shouldRecord ? ++this.recordingSequence : 0;
     this.worklet.port.postMessage(this.recordingId);
+
+    // Also before the first frame attaches the callback, so audio is ready in time.
+    if (capturing) {
+      this.resumeForRecording();
+    }
+  }
+
+  /*
+   * Chrome creates an AudioContext made before the first click or key press as
+   * "suspended", and nothing gets recorded until someone resumes it 🔇 The camera, and
+   * with it this context, often loads before anyone has touched the page. A take starts
+   * with the Record click, which allows resuming it. Resuming a running context is free.
+   */
+  private resumeForRecording() {
+    this.resume().catch((exc: unknown) => {
+      // Failing the take would lose its video, too. Later error reports carry this line.
+      this.options.logger.warn(
+        `AudioRecorder: the browser refused to start audio, so this take may be silent: ${pretty(exc)}`,
+      );
+    });
   }
 
   public async resume() {

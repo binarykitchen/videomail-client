@@ -101,6 +101,13 @@ function createAudioEvent(recordingId = 1, samples = new Float32Array([0.25])) {
   return new MessageEvent<unknown>("message", { data: { recordingId, samples } });
 }
 
+// Lets rejected promises and their catch handlers run before the test looks.
+function settlePromises() {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
 // Starts initialising while the worklet module is still loading, until the test settles it.
 function initWithPendingModule() {
   const recorder = createRecorder();
@@ -452,6 +459,33 @@ describe("AudioRecorder", () => {
     await recorder.resume();
 
     expect(FakeAudioContext.latest.resume).toHaveBeenCalledOnce();
+  });
+
+  // Chrome suspends a context created before any click, like ours when the camera loads early.
+  it("resumes a suspended audio context when a take starts recording", async () => {
+    const recorder = createRecorder();
+    await recorder.init(STREAM);
+    FakeAudioContext.latest.state = "suspended";
+
+    recorder.record(vi.fn());
+
+    expect(FakeAudioContext.latest.resume).toHaveBeenCalledOnce();
+  });
+
+  it("warns instead of failing the take when the browser refuses to start audio", async () => {
+    const options = mergeWithDefaultOptions({ audio: { bufferSize: 1024 } });
+    const onWarn = vi.spyOn(options.logger, "warn").mockImplementation(() => undefined);
+    const recorder = new AudioRecorder(createUserMedia(), options);
+    await recorder.init(STREAM);
+    FakeAudioContext.latest.state = "suspended";
+    FakeAudioContext.latest.resume.mockRejectedValue(
+      new DOMException("Denied", "NotAllowedError"),
+    );
+
+    recorder.record(vi.fn());
+    await settlePromises();
+
+    expect(onWarn).toHaveBeenCalledOnce();
   });
 
   it("propagates audio context recovery failure", async () => {

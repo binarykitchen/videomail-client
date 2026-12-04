@@ -47,5 +47,6 @@ The browser captures mono Float32 PCM with `AudioWorkletNode`. This runs on the 
 - AudioWorklet support and a secure context are required.
 - The processor ships as a `blob:` module. There's no extra worklet file to host.
 - If your site uses a content security policy, allow `blob:` in `script-src` for audio.
+- Browsers like Chrome hold audio back until someone interacts with the page. The recorder starts audio with each take, which follows the Record click. Calling `record()` before any click or key press on the page can still give a silent take.
 
 Unsupported browsers and blocked modules report a setup error. There is no fallback to the deprecated ScriptProcessor.
