@@ -94,7 +94,8 @@ const options: VideomailClientOptions = {
 
   image: {
     quality: 0.42,
-    types: ["webp", "jpeg"], // Try WebP first, then JPEG.
+    // Try WebP first, then JPEG. Browsers that can't encode WebP, such as Safari, stick to JPEG.
+    types: ["webp", "jpeg"],
   },
 
   // Translate or customize the UI text here.

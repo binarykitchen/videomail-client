@@ -32,6 +32,8 @@ interface RecorderInternals {
   confirmedFrameNumber: number;
   canvas?: HTMLCanvasElement;
   ctx?: CanvasRenderingContext2D | null;
+  // Settles once the frame in flight was sent or dropped, so a test can wait for it.
+  frameEncoding?: Promise<void>;
   draw: (deltaTime: number, elapsedTime: number) => void;
   writeStream(buffer: Buffer): void;
   executeCommand(command: VideomailCommand): void;
@@ -551,6 +553,43 @@ describe("Recorder", () => {
       expectedQuality: options.image.quality,
       recordingDimensions: { width: 320, height: 240 },
     });
+  });
+
+  // Safari answers WebP requests with PNG. Paying for that throwaway PNG once is enough.
+  it("asks for the fallback image type straight away after the browser returned another format", async () => {
+    const fixture = recordFrames();
+    const { encodings, internals } = prepareFrameCapture(fixture);
+
+    internals.draw(0, 0);
+    encodings[0]?.callback(new Blob(["unsupported"], { type: "image/png" }));
+    await flushFrameEncoding();
+    encodings[1]?.callback(new Blob(["jpeg-frame"], { type: "image/jpeg" }));
+    await internals.frameEncoding;
+    internals.draw(0, 0);
+
+    expect(encodings.map(({ type }) => type)).toEqual([
+      "image/webp",
+      "image/jpeg",
+      "image/jpeg",
+    ]);
+  });
+
+  it("keeps asking for the preferred image type after a frame failed without an answer", async () => {
+    const fixture = recordFrames();
+    const { encodings, internals } = prepareFrameCapture(fixture);
+
+    internals.draw(0, 0);
+    encodings[0]?.callback(null);
+    await flushFrameEncoding();
+    encodings[1]?.callback(new Blob(["jpeg-frame"], { type: "image/jpeg" }));
+    await internals.frameEncoding;
+    internals.draw(0, 0);
+
+    expect(encodings.map(({ type }) => type)).toEqual([
+      "image/webp",
+      "image/jpeg",
+      "image/webp",
+    ]);
   });
 
   it("waits for the accepted frame before sending Stop", async () => {

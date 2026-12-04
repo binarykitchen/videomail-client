@@ -58,6 +58,16 @@ abstract class RecorderCapture extends RecorderMedia {
 
   private stopAfterFrameEncoding = false;
 
+  /*
+   * Where frames start in image.types 🐌
+   *
+   * Safari can't encode WebP and quietly hands back a PNG instead, the slowest format of
+   * all. Starting each frame from the top again meant every frame on Apple devices paid
+   * for a throwaway PNG before its JPEG. Once a browser shows it can't encode a type,
+   * later frames skip it.
+   */
+  private firstEncodableImageTypeIndex = 0;
+
   protected canvas?: HTMLCanvasElement | undefined;
 
   protected ctx?: CanvasRenderingContext2D | undefined | null;
@@ -567,7 +577,8 @@ abstract class RecorderCapture extends RecorderMedia {
   private async getFrameBlob(
     canvas: HTMLCanvasElement,
     generation: number,
-    typeIndex = 0,
+    // Not 0: types this browser already failed to encode aren't worth another try.
+    typeIndex = this.firstEncodableImageTypeIndex,
     lastError?: unknown,
   ) {
     if (generation !== this.captureGeneration) {
@@ -602,11 +613,32 @@ abstract class RecorderCapture extends RecorderMedia {
       if (blob?.type === mimeType) {
         return blob;
       }
+
+      /*
+       * Another format is the browser's way of saying it can't encode this type at all.
+       * A missing blob or an exception may be a one-off, so those don't count.
+       */
+      if (blob) {
+        this.skipUnencodableImageType(typeIndex);
+      }
     } catch (exc) {
       return this.getFrameBlob(canvas, generation, typeIndex + 1, exc);
     }
 
     return this.getFrameBlob(canvas, generation, typeIndex + 1, lastError);
+  }
+
+  // Only ever moves forward, so an answer about an earlier type can't undo a later skip.
+  private skipUnencodableImageType(typeIndex: number) {
+    if (typeIndex !== this.firstEncodableImageTypeIndex) {
+      return;
+    }
+
+    this.firstEncodableImageTypeIndex = typeIndex + 1;
+
+    this.options.logger.debug(
+      `Recorder: this browser can't encode image/${this.options.image.types[typeIndex]}, so later frames skip it`,
+    );
   }
 
   // A frame rate line every 30 frames (2 s at 15 fps) still shows near-zero rates,
