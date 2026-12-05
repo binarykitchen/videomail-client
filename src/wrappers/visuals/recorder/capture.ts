@@ -16,12 +16,17 @@ import type Visuals from "../../visuals";
 import type Replay from "../replay";
 import type { EncodeTiming } from "./encodeTiming";
 import { addEncodeTime, isTooSlowForFrameRate } from "./encodeTiming";
+import getFrameQuality from "./getFrameQuality";
 import RecorderMedia from "./media";
 import { calculateProgress, getConfirmedProgressNumber } from "./progress";
 
 // How often to log the frame rate while recording.
 // **Not** every** frame would be noise.
 const FRAME_RATE_LOG_INTERVAL = 30;
+
+// How often the record timer ticks while frames wait for a slow upload. Its display only
+// changes once a second, so a quarter of that keeps it on time.
+const UPLOAD_WAIT_TICK_MS = 250;
 
 // The parts of our FrameLoop the recorder uses, so tests can stand in for it.
 export type RecorderLoop = Pick<
@@ -72,6 +77,9 @@ abstract class RecorderCapture extends RecorderMedia {
 
   // How long the type at firstEncodableImageTypeIndex takes to encode, on average.
   private encodeTiming?: EncodeTiming | undefined;
+
+  // Ticks the record timer while no frames come, see tickTimerWhileWaitingForUpload().
+  private uploadWaitTicker?: number | undefined;
 
   protected canvas?: HTMLCanvasElement | undefined;
 
@@ -468,6 +476,8 @@ abstract class RecorderCapture extends RecorderMedia {
     this.captureGeneration++;
     this.stopAfterFrameEncoding = false;
     this.stopTimeout.clear();
+    // It would stop on its next tick anyway, but an unloaded recorder leaves no timers behind.
+    this.stopUploadWaitTicker();
     this.cancelCameraRecovery();
     this.userMediaTimeout.clear();
     this.userMediaLoading = false;
@@ -549,6 +559,8 @@ abstract class RecorderCapture extends RecorderMedia {
     } else {
       // Honor the resume request once the queued writes have drained.
       this.resumeAfterDrain = true;
+      // The take runs again, though no frames come until then.
+      this.tickTimerWhileWaitingForUpload();
     }
   }
 
@@ -608,7 +620,7 @@ abstract class RecorderCapture extends RecorderMedia {
     try {
       const encodeStartedAtMs = performance.now();
       const blob = await new Promise<Blob | null>((resolve) => {
-        canvas.toBlob(resolve, mimeType, this.options.image.quality);
+        canvas.toBlob(resolve, mimeType, this.getCurrentFrameQuality());
       });
 
       if (generation !== this.captureGeneration) {
@@ -673,6 +685,14 @@ abstract class RecorderCapture extends RecorderMedia {
     );
   }
 
+  // Full quality while the upload keeps up, smaller frames while it falls behind.
+  private getCurrentFrameQuality() {
+    return getFrameQuality(
+      this.options.image.quality,
+      this.stream?.getSendBufferFill() ?? 0,
+    );
+  }
+
   // A frame rate line every 30 frames (2 s at 15 fps) still shows near-zero rates,
   // without crowding out the 30 lines that error reports carry.
   private logFrameRate(frameNumber: number) {
@@ -682,8 +702,9 @@ abstract class RecorderCapture extends RecorderMedia {
 
     const avgFps = this.getAvgFps();
 
+    // The quality shows whether a slow upload has been shrinking frames.
     this.options.logger.debug(
-      `Recorder: sent frame ${frameNumber}, avgFps = ${avgFps?.toFixed(1)}`,
+      `Recorder: sent frame ${frameNumber}, avgFps = ${avgFps?.toFixed(1)}, quality = ${this.getCurrentFrameQuality().toFixed(2)}`,
     );
   }
 
@@ -984,9 +1005,13 @@ abstract class RecorderCapture extends RecorderMedia {
 
   protected override stopCaptureLoop() {
     this.loop?.stop();
+    // Only backpressure stops capture through here, while the take itself carries on.
+    this.tickTimerWhileWaitingForUpload();
   }
 
   protected override startCaptureLoop() {
+    // The upload has caught up, so encoded frames tick the timer again.
+    this.stopUploadWaitTicker();
     this.loop?.start();
   }
 
@@ -1016,6 +1041,32 @@ abstract class RecorderCapture extends RecorderMedia {
    */
   private isWaitingForUpload() {
     return this.recordingActive && this.streamBackpressured && this.resumeAfterDrain;
+  }
+
+  /*
+   * Encoded frames tick the record timer, but none come while capture waits for the
+   * upload ⏲️ The take's clock runs on, so the countdown used to freeze for up to
+   * timeouts.connection, and the time limit went unchecked meanwhile.
+   */
+  private tickTimerWhileWaitingForUpload() {
+    if (this.uploadWaitTicker !== undefined || !this.isWaitingForUpload()) {
+      return;
+    }
+
+    this.uploadWaitTicker = window.setInterval(() => {
+      // Drained, paused, stopped or failed: frames take over again, or nothing is left to time.
+      if (!this.isWaitingForUpload()) {
+        this.stopUploadWaitTicker();
+        return;
+      }
+
+      this.visuals.checkTimer(this.getIntervalSum());
+    }, UPLOAD_WAIT_TICK_MS);
+  }
+
+  private stopUploadWaitTicker() {
+    window.clearInterval(this.uploadWaitTicker);
+    this.uploadWaitTicker = undefined;
   }
 
   public getRecordingDimensions() {

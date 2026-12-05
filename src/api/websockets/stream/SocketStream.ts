@@ -162,6 +162,14 @@ class SocketStream {
     this.socket.close(NORMAL_CLOSURE_CODE);
   }
 
+  /*
+   * How full the browser's send buffer is, from 0 (empty) to 1, where writers have to
+   * wait. Lets the recorder shrink frames before an upload falls that far behind 🐢
+   */
+  public getSendBufferFill() {
+    return Math.min(1, this.socket.bufferedAmount / HIGH_WATER_MARK_BYTES);
+  }
+
   // A snapshot for error reports: how far the socket got and how it ended.
   public getDiagnostics() {
     const openForMs =

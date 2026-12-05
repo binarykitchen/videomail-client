@@ -21,6 +21,8 @@ interface RecorderInternals {
     write(buffer: Uint8Array, onFlushed?: () => void): boolean;
     destroy(): void;
     getDiagnostics?(): unknown;
+    // From 0 to 1, where backpressure stops capture. Frames shrink as it rises.
+    getSendBufferFill?(): number;
   };
   streamBackpressured: boolean;
   mediaTransmissionStarted: boolean;
@@ -77,9 +79,10 @@ interface RecorderInternals {
 function createFixture() {
   const element = document.createElement("div");
   const limitWidth = vi.fn((width) => ({ unit: "px", value: width }));
+  const checkTimer = vi.fn<(elapsedTime: number) => void>();
   const visuals = {
     appendChild: (child: HTMLElement) => element.appendChild(child),
-    checkTimer: vi.fn(),
+    checkTimer,
     getElement: () => element,
     getRatio: vi.fn(() => 0.75),
     isNotifying: vi.fn(() => false),
@@ -97,7 +100,16 @@ function createFixture() {
   });
   const recorder = new Recorder(visuals, replay, options);
 
-  return { element, limitWidth, options, recorder, replay, resetReplay, visuals };
+  return {
+    checkTimer,
+    element,
+    limitWidth,
+    options,
+    recorder,
+    replay,
+    resetReplay,
+    visuals,
+  };
 }
 
 function buildWithoutConnecting(recorder: Recorder) {
@@ -160,6 +172,8 @@ function prepareFrameCapture({
       callback?.();
       return true;
     }),
+    // An upload that keeps up, unless a test says otherwise.
+    getSendBufferFill: vi.fn(() => 0),
   };
   internals.stream = stream;
 
@@ -183,6 +197,7 @@ function createFakeStream(
     }),
     write: vi.fn(write),
     getDiagnostics: vi.fn(() => ({ readyState: 1 })),
+    getSendBufferFill: vi.fn(() => 0),
   };
 
   return stream;
@@ -654,6 +669,17 @@ describe("Recorder", () => {
         "image/webp",
       );
     });
+  });
+
+  // Smaller frames let a slow upload keep up, rather than freezing the video.
+  it("encodes frames at half the quality once the upload falls behind to backpressure", () => {
+    const fixture = recordFrames();
+    const { encodings, internals, stream } = prepareFrameCapture(fixture);
+    stream.getSendBufferFill.mockReturnValue(1);
+
+    internals.draw(0, 0);
+
+    expect(encodings[0]?.quality).toBeCloseTo(fixture.options.image.quality / 2);
   });
 
   it("waits for the accepted frame before sending Stop", async () => {
@@ -1945,6 +1971,55 @@ describe("Recorder", () => {
     internals.emit("INVISIBLE");
 
     expect(loop.start).not.toHaveBeenCalled();
+  });
+
+  // No frames get encoded while the upload catches up, yet the take's clock runs on.
+  it("keeps the record timer ticking while capture waits for a slow upload", () => {
+    vi.useFakeTimers();
+    const { checkTimer, recorder } = recordFrames();
+    const internals = recorder as unknown as RecorderInternals;
+    let running = true;
+    internals.loop = {
+      isRunning: () => running,
+      start: () => {
+        running = true;
+      },
+      stop: () => {
+        running = false;
+      },
+      dispose: vi.fn(),
+    };
+    internals.stream = createFakeStream(() => false);
+    internals.writeStream(Buffer.from("frame"));
+
+    vi.advanceTimersByTime(1000);
+
+    expect(checkTimer).toHaveBeenCalledTimes(4);
+  });
+
+  it("stops the extra timer ticks once the upload has caught up", () => {
+    vi.useFakeTimers();
+    const { checkTimer, recorder } = recordFrames();
+    const internals = recorder as unknown as RecorderInternals;
+    let running = true;
+    internals.loop = {
+      isRunning: () => running,
+      start: () => {
+        running = true;
+      },
+      stop: () => {
+        running = false;
+      },
+      dispose: vi.fn(),
+    };
+    const stream = createFakeStream(() => false);
+    internals.stream = stream;
+    internals.writeStream(Buffer.from("frame"));
+
+    internals.handleStreamDrain(stream);
+    vi.advanceTimersByTime(1000);
+
+    expect(checkTimer).not.toHaveBeenCalled();
   });
 
   it("queues audio samples in order while the socket is backpressured", () => {

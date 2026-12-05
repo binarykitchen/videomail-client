@@ -94,6 +94,7 @@ const options: VideomailClientOptions = {
   },
 
   image: {
+    // From 0 to 1. Slow uploads lower it, down to half, before capture has to wait.
     quality: 0.42,
     // Try WebP first, then JPEG. Browsers that can't encode WebP, such as Safari, stick to
     // JPEG. So do devices that encode WebP too slowly for the frame rate.

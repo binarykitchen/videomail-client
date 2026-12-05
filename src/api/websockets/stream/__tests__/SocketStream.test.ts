@@ -75,6 +75,19 @@ describe("SocketStream", () => {
     }).toStrictEqual({ accepted: false, drainsWhileStillBehind: 0, drains: 1 });
   });
 
+  // The recorder shrinks frames as this rises, before writers have to wait at 512 KiB.
+  it("reports how full its send buffer is, up to where writers wait", () => {
+    const { socket, stream } = createStream();
+    const fills: number[] = [];
+
+    for (const bufferedAmount of [0, 128 * KIB, 1024 * KIB]) {
+      socket.bufferedAmount = bufferedAmount;
+      fills.push(stream.getSendBufferFill());
+    }
+
+    expect(fills).toStrictEqual([0, 0.25, 1]);
+  });
+
   it("reports an error with the close details that follow it, before the close", () => {
     const { socket, stream } = createStream();
     const events: unknown[] = [];
