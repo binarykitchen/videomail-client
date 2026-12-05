@@ -2,6 +2,7 @@ import type { StorybookConfig } from "storybook-html-rsbuild";
 
 const config: StorybookConfig = {
   stories: ["../src/**/*.stories.@(js|jsx|mjs|ts|tsx)"],
+  storySorts: [{ order: ["Record", "*", "Error Handling"] }],
   addons: [
     "@storybook/addon-links",
     "@storybook/addon-a11y",

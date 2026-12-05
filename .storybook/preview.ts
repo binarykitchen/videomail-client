@@ -11,11 +11,6 @@ const preview: Preview = {
     docs: {
       codePanel: true,
     },
-    options: {
-      storySort: {
-        order: ["Record", "*", "Error Handling"],
-      },
-    },
   },
 
   // Refresh the MSW worker after each upgrade:
