@@ -14,6 +14,8 @@ import { isAudioEnabled } from "../../../util/options/audio";
 import pretty from "../../../util/string/pretty";
 import type Visuals from "../../visuals";
 import type Replay from "../replay";
+import type { EncodeTiming } from "./encodeTiming";
+import { addEncodeTime, isTooSlowForFrameRate } from "./encodeTiming";
 import RecorderMedia from "./media";
 import { calculateProgress, getConfirmedProgressNumber } from "./progress";
 
@@ -64,9 +66,12 @@ abstract class RecorderCapture extends RecorderMedia {
    * Safari can't encode WebP and quietly hands back a PNG instead, the slowest format of
    * all. Starting each frame from the top again meant every frame on Apple devices paid
    * for a throwaway PNG before its JPEG. Once a browser shows it can't encode a type,
-   * later frames skip it.
+   * or encodes it too slowly for the frame rate, later frames skip it.
    */
   private firstEncodableImageTypeIndex = 0;
+
+  // How long the type at firstEncodableImageTypeIndex takes to encode, on average.
+  private encodeTiming?: EncodeTiming | undefined;
 
   protected canvas?: HTMLCanvasElement | undefined;
 
@@ -601,6 +606,7 @@ abstract class RecorderCapture extends RecorderMedia {
     const mimeType = `image/${imageType}`;
 
     try {
+      const encodeStartedAtMs = performance.now();
       const blob = await new Promise<Blob | null>((resolve) => {
         canvas.toBlob(resolve, mimeType, this.options.image.quality);
       });
@@ -611,6 +617,7 @@ abstract class RecorderCapture extends RecorderMedia {
 
       // Unsupported requests return PNG; only accept the requested format.
       if (blob?.type === mimeType) {
+        this.trackEncodeTime(typeIndex, performance.now() - encodeStartedAtMs);
         return blob;
       }
 
@@ -619,7 +626,7 @@ abstract class RecorderCapture extends RecorderMedia {
        * A missing blob or an exception may be a one-off, so those don't count.
        */
       if (blob) {
-        this.skipUnencodableImageType(typeIndex);
+        this.skipImageType(typeIndex, "this browser can't encode it");
       }
     } catch (exc) {
       return this.getFrameBlob(canvas, generation, typeIndex + 1, exc);
@@ -628,16 +635,41 @@ abstract class RecorderCapture extends RecorderMedia {
     return this.getFrameBlob(canvas, generation, typeIndex + 1, lastError);
   }
 
+  /*
+   * Moves on to the next image type once this one encodes too slowly for the frame rate,
+   * see encodeTiming.ts. Only the preferred type gets timed, as fallbacks only run when
+   * it failed. The last type always stays: there's nothing left to move on to.
+   */
+  private trackEncodeTime(typeIndex: number, encodeMs: number) {
+    const hasNextType = typeIndex < this.options.image.types.length - 1;
+
+    if (typeIndex !== this.firstEncodableImageTypeIndex || !hasNextType) {
+      return;
+    }
+
+    this.encodeTiming = addEncodeTime(this.encodeTiming, encodeMs);
+
+    if (isTooSlowForFrameRate(this.encodeTiming, this.options.video.fps)) {
+      this.skipImageType(
+        typeIndex,
+        `it takes ${this.encodeTiming.averageMs.toFixed(1)} ms per frame on average, too slow for ${this.options.video.fps} fps`,
+      );
+    }
+  }
+
   // Only ever moves forward, so an answer about an earlier type can't undo a later skip.
-  private skipUnencodableImageType(typeIndex: number) {
+  private skipImageType(typeIndex: number, reason: string) {
     if (typeIndex !== this.firstEncodableImageTypeIndex) {
       return;
     }
 
     this.firstEncodableImageTypeIndex = typeIndex + 1;
+    // The next type gets timed afresh.
+    this.encodeTiming = undefined;
 
+    // Debug lines go into error reports, too, so they show which type a take used.
     this.options.logger.debug(
-      `Recorder: this browser can't encode image/${this.options.image.types[typeIndex]}, so later frames skip it`,
+      `Recorder: later frames skip image/${this.options.image.types[typeIndex]}, as ${reason}`,
     );
   }
 
@@ -706,19 +738,24 @@ abstract class RecorderCapture extends RecorderMedia {
     });
   }
 
-  // No take is running, its transport failed, or the previous frame is still encoding.
+  // No take is running, or its transport failed.
   private shouldSkipFrame() {
-    return (
-      !this.recordingActive ||
-      this.recordingTransportFailed ||
-      this.frameEncoding !== undefined
-    );
+    return !this.recordingActive || this.recordingTransportFailed;
   }
 
-  // FrameLoop passes no timings; the parameters stay for callers that still pass them.
+  /*
+   * Returns false only while the previous frame is still encoding ⏳ The frame loop then
+   * asks again on its next tick, instead of losing a whole frame interval.
+   *
+   * FrameLoop passes no timings; the parameters stay for callers that still pass them.
+   */
   private draw(_deltaTime?: number, _elapsedTime?: number) {
     if (this.shouldSkipFrame()) {
-      return;
+      return true;
+    }
+
+    if (this.frameEncoding !== undefined) {
+      return false;
     }
 
     if (!this.userMedia) {
@@ -753,15 +790,16 @@ abstract class RecorderCapture extends RecorderMedia {
     } catch (exc) {
       this.emit("ERROR", { exc });
     }
+
+    return true;
   }
 
   private createLoop() {
     // Our own small loop, as animitter needed Node's events module and its polyfill.
     const newLoop = new FrameLoop({
       fps: this.options.video.fps,
-      onFrame: () => {
-        this.draw();
-      },
+      // Passes on draw()'s answer, so a frame still encoding gets retried on the next tick.
+      onFrame: () => this.draw(),
     });
 
     // remember it first

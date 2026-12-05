@@ -95,7 +95,8 @@ const options: VideomailClientOptions = {
 
   image: {
     quality: 0.42,
-    // Try WebP first, then JPEG. Browsers that can't encode WebP, such as Safari, stick to JPEG.
+    // Try WebP first, then JPEG. Browsers that can't encode WebP, such as Safari, stick to
+    // JPEG. So do devices that encode WebP too slowly for the frame rate.
     types: ["webp", "jpeg"],
   },
 

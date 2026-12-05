@@ -34,7 +34,8 @@ interface RecorderInternals {
   ctx?: CanvasRenderingContext2D | null;
   // Settles once the frame in flight was sent or dropped, so a test can wait for it.
   frameEncoding?: Promise<void>;
-  draw: (deltaTime: number, elapsedTime: number) => void;
+  // False asks the frame loop to try again on its next tick.
+  draw: (deltaTime: number, elapsedTime: number) => boolean;
   writeStream(buffer: Buffer): void;
   executeCommand(command: VideomailCommand): void;
   onAudioSample(pcmBytes: Uint8Array): void;
@@ -591,6 +592,68 @@ describe("Recorder", () => {
       "image/jpeg",
       "image/webp",
     ]);
+  });
+
+  // A busy encoder used to cost a whole frame interval. Now the loop asks again next tick.
+  it("asks the frame loop to retry while the previous frame is still encoding", () => {
+    const fixture = recordFrames();
+    const { internals } = prepareFrameCapture(fixture);
+
+    internals.draw(0, 0);
+
+    expect(internals.draw(0, 0)).toBe(false);
+  });
+
+  describe("timing image encodes", () => {
+    // At the default 15 fps, half a frame interval is 33 ms.
+    const SLOW_ENCODE_MS = 40;
+    const FAST_ENCODE_MS = 10;
+    const FRAMES_TO_JUDGE = 10;
+
+    // Encodes frames that each take encodeMs, then returns the type the next frame asks for.
+    async function getTypeAfterEncodes(encodeMs: number, types?: string[]) {
+      let nowMs = 0;
+      vi.spyOn(performance, "now").mockImplementation(() => nowMs);
+      const fixture = recordFrames();
+      if (types) {
+        fixture.options.image.types = types;
+      }
+      const { encodings, internals } = prepareFrameCapture(fixture);
+
+      // One frame after the other, as capture only ever encodes one frame at a time.
+      async function encodeFrames(remainingFrames: number) {
+        if (remainingFrames === 0) {
+          return;
+        }
+
+        internals.draw(0, 0);
+        nowMs += encodeMs;
+        const encoding = encodings.at(-1);
+        encoding?.callback(new Blob(["frame"], { type: encoding.type ?? "" }));
+        await internals.frameEncoding;
+        await encodeFrames(remainingFrames - 1);
+      }
+
+      await encodeFrames(FRAMES_TO_JUDGE);
+      internals.draw(0, 0);
+
+      return encodings.at(-1)?.type;
+    }
+
+    it("moves on to JPEG once WebP encodes too slowly for the frame rate", async () => {
+      await expect(getTypeAfterEncodes(SLOW_ENCODE_MS)).resolves.toBe("image/jpeg");
+    });
+
+    it("stays on WebP while it encodes fast enough", async () => {
+      await expect(getTypeAfterEncodes(FAST_ENCODE_MS)).resolves.toBe("image/webp");
+    });
+
+    // Skipping the only type would leave nothing to encode with at all.
+    it("keeps the last image type, however slow it is", async () => {
+      await expect(getTypeAfterEncodes(SLOW_ENCODE_MS, ["webp"])).resolves.toBe(
+        "image/webp",
+      );
+    });
   });
 
   it("waits for the accepted frame before sending Stop", async () => {
