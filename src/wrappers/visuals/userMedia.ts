@@ -20,6 +20,7 @@ import { isAudioEnabled } from "../../util/options/audio";
 import pretty from "../../util/string/pretty";
 import Timeout from "../../util/Timeout";
 import type Recorder from "./recorder";
+import getMaxCaptureWidth from "./recorder/getMaxCaptureWidth";
 
 const EVENT_ASCII = "|—O—|";
 
@@ -656,6 +657,8 @@ class UserMedia extends Despot {
     };
 
     if (!this.hasVideoDimensions(videoDimensions)) {
+      // The camera hasn't reported its size yet, so there's nothing to scale. Until
+      // then, the layout is the best guess; once the size is known, it no longer counts.
       const rawWidthDimension = this.getRawWidth(true);
       const rawHeight = this.getRawHeight(true);
 
@@ -672,11 +675,12 @@ class UserMedia extends Despot {
 
     const { videoWidth, videoHeight } = videoDimensions;
 
-    // Keep capture resolution independent of the responsive preview element.
-    const captureWidth =
-      this.options.video.width || this.getRawWidth(true).value || videoWidth;
-    const captureHeight =
-      this.options.video.height || this.getRawHeight(true) || videoHeight;
+    /*
+     * Capture follows the options, never the page layout or the preview's size. Wide
+     * forms used to capture frames as wide as themselves, up to five times the bytes.
+     */
+    const captureWidth = getMaxCaptureWidth(this.options) ?? videoWidth;
+    const captureHeight = this.options.video.height || videoHeight;
     const scale = Math.min(1, captureWidth / videoWidth, captureHeight / videoHeight);
 
     // Fit within the requested dimensions without upscaling or distorting camera output.

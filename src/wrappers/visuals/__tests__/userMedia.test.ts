@@ -189,6 +189,42 @@ describe("UserMedia", () => {
     });
   });
 
+  // The fixture's recorder has no layout to ask, so any layout lookup would throw here.
+  it.each([
+    {
+      name: "keeps an HD camera within 640 px when no size is configured",
+      height: undefined,
+      expected: { width: 640, height: 360 },
+    },
+    {
+      name: "lets a configured height alone limit an HD camera",
+      height: 540,
+      expected: { width: 960, height: 540 },
+    },
+  ])("$name", ({ height, expected }) => {
+    const { userMedia, videoElement, options } = createMediaFixture();
+    options.video.height = height;
+    Object.defineProperties(videoElement, {
+      videoWidth: { configurable: true, value: 1280 },
+      videoHeight: { configurable: true, value: 720 },
+    });
+
+    const canvas = userMedia.createCanvas();
+
+    expect({ width: canvas.width, height: canvas.height }).toEqual(expected);
+  });
+
+  it("keeps a smaller camera's size when no size is configured", () => {
+    const { userMedia } = createMediaFixture();
+
+    const canvas = userMedia.createCanvas();
+
+    expect({ width: canvas.width, height: canvas.height }).toEqual({
+      width: 320,
+      height: 240,
+    });
+  });
+
   it("does not reload an attached live camera stream", () => {
     const { userMedia, load, stream, ready, failed, onAudio } = createMediaFixture();
 

@@ -78,6 +78,7 @@ const options: VideomailClientOptions = {
     countdown: 3, // Set 0 or false to skip the countdown.
 
     // One dimension follows the camera ratio; both reserve a stable display frame.
+    // Without either, frames are captured at most 640 px wide, whatever the layout.
     width: undefined,
     height: undefined,
     facingMode: "user", // Initial camera: 'user', 'environment', 'left', or 'right'.

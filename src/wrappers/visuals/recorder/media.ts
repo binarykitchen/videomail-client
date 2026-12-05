@@ -226,10 +226,8 @@ abstract class RecorderMedia extends RecorderConnection {
     this.emit("ASKING_WEBCAM_PERMISSION");
     this.userMediaLoading = true;
 
-    const limitedWidth = this.options.video.width ? undefined : this.visuals.limitWidth();
     const constraints = createUserMediaConstraints({
       facingMode: this.facingMode,
-      limitedWidth,
       options: this.options,
       userMediaParams: params,
     });

@@ -90,7 +90,9 @@ On mobile, set `video.facingModeButton` to `true` to show the two-arrow camera-s
 
 On iOS 27 WebKit, the fixed-frame live preview uses a canvas to avoid [a bug that paints the picture too small](https://bugs.webkit.org/show_bug.cgi?id=330932). The source video keeps playing, but only the canvas shows the picture. After switching cameras or returning to the foreground, the canvas waits for drawable frames instead of showing the undersized native picture. iOS apps, Chrome and in-app browsers use the canvas too, because their WebViews report a frozen iOS 18.7 version instead of the real one. iPads with a Mac user agent use it when their WebKit supports Safari 27 features. Older iOS versions still use the video element for preview. The workaround does not change what the recorder captures or how the replay is displayed.
 
-Host styles should not replace their height with `auto` or impose a separate replay height limit. Camera constraints use these dimensions as ideals; captured frames use the camera's actual dimensions, capped proportionally to the configured width and height, independently of the preview's on-screen size.
+Host styles should not replace their height with `auto` or impose a separate replay height limit.
+
+Camera constraints use these dimensions as ideals. Captured frames use the camera's actual dimensions, capped proportionally to the configured width and height. Without either, frames stay within 640 pixels wide, the width browsers pick by default. The page layout and the preview's size on screen never change what gets captured, so a wide form doesn't upload bigger frames. 📏
 
 The examples in [src/stories](https://github.com/binarykitchen/videomail-client/tree/master/src/stories) show common configurations.
 

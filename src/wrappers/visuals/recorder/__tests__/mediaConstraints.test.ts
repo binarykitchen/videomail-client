@@ -50,18 +50,26 @@ describe("createUserMediaConstraints", () => {
     ).toEqual({ exact: "environment" });
   });
 
-  it("uses the available recorder width when no width is configured", () => {
-    const options = mergeWithDefaultOptions({
-      video: { height: 0, width: 0 },
-    });
+  it("asks for at most 640 px wide when no size is configured", () => {
+    const options = mergeWithDefaultOptions();
 
     expect(
       createUserMediaConstraints({
         facingMode: "user",
-        limitedWidth: { unit: "px", value: 320 },
         options,
       }).video.width,
-    ).toEqual({ ideal: 320 });
+    ).toEqual({ ideal: 640 });
+  });
+
+  it("leaves the width to the camera's ratio when only a height is configured", () => {
+    const options = mergeWithDefaultOptions({ video: { height: 360 } });
+
+    expect(
+      createUserMediaConstraints({
+        facingMode: "user",
+        options,
+      }).video.width,
+    ).toBeUndefined();
   });
 
   it.each([
