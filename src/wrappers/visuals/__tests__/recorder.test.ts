@@ -380,7 +380,8 @@ describe("Recorder", () => {
     }).toEqual({ requests: 1, initialized: 0, stopped: 1, loading: false });
   });
 
-  it("stops a late initial camera stream after its acquisition times out", async () => {
+  // A first launch on iOS asks for camera and microphone, and some people read slowly.
+  it("keeps waiting for a slow Allow and uses its late camera stream", async () => {
     vi.useFakeTimers();
     const { recorder, options } = createFixture();
     buildWithoutConnecting(recorder);
@@ -403,8 +404,9 @@ describe("Recorder", () => {
         getSupportedConstraints: () => ({}),
       },
     });
-    const initialize = vi.spyOn(userMedia, "init");
-    recorder.on("ERROR", vi.fn());
+    const initialize = vi.spyOn(userMedia, "init").mockImplementation(() => undefined);
+    const waiting = vi.fn();
+    recorder.on("WAITING_FOR_WEBCAM_PERMISSION", waiting);
     internals.loadUserMedia();
 
     await vi.advanceTimersByTimeAsync(options.timeouts.userMedia);
@@ -412,11 +414,32 @@ describe("Recorder", () => {
     await pending.promise;
 
     expect({
-      requests: getUserMedia.mock.calls.length,
+      waiting: waiting.mock.calls.length,
       initialized: initialize.mock.calls.length,
       stopped: stoppedTrack.mock.calls.length,
-      loading: internals.userMediaLoading,
-    }).toEqual({ requests: 1, initialized: 0, stopped: 1, loading: false });
+    }).toEqual({ waiting: 1, initialized: 1, stopped: 0 });
+  });
+
+  it("gives up on a camera request that never gets an answer", async () => {
+    vi.useFakeTimers();
+    const { recorder } = createFixture();
+    buildWithoutConnecting(recorder);
+    const internals = recorder as unknown as RecorderInternals;
+    vi.stubGlobal("navigator", {
+      userAgent: navigator.userAgent,
+      mediaDevices: {
+        // A browser that never answers, e.g. with a camera that hangs.
+        getUserMedia: vi.fn(() => Promise.withResolvers<MediaStream>().promise),
+        getSupportedConstraints: () => ({}),
+      },
+    });
+    const reported = vi.fn();
+    recorder.on("ERROR", reported);
+    internals.loadUserMedia();
+
+    await vi.advanceTimersByTimeAsync(120_000);
+
+    expect(reported.mock.calls[0]?.[0].err.message).toBe("Unable to access webcam");
   });
 
   it.each([

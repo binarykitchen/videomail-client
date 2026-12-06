@@ -13,7 +13,11 @@ function explainNoAccess(options: VideomailClientOptions) {
     return "Please grant Firefox access to your webcam";
   }
 
-  return "Your system does not let your browser access your webcam";
+  /*
+   * No answer came for minutes: an unanswered prompt or a camera that hangs. It used to
+   * say the system blocks access, which was wrong for people who simply hadn't answered.
+   */
+  return "Please allow camera access when asked. If you already did, check that no other app is using your webcam.";
 }
 
 export default explainNoAccess;

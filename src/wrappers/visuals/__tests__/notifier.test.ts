@@ -25,7 +25,12 @@ function createFixture() {
 
 function emit(
   notifier: Notifier,
-  eventName: "CONNECTING" | "PROGRESS" | "STOPPING" | "USER_MEDIA_READY",
+  eventName:
+    | "CONNECTING"
+    | "PROGRESS"
+    | "STOPPING"
+    | "USER_MEDIA_READY"
+    | "WAITING_FOR_WEBCAM_PERMISSION",
   params?,
 ) {
   const emitter = notifier as unknown as {
@@ -56,6 +61,18 @@ describe("Notifier", () => {
     notifier.notify("Connecting …");
 
     expect(element.querySelector(".notifierMessage")?.textContent).toBe("Connecting …");
+  });
+
+  // Not an error: the camera request keeps waiting for a late Allow.
+  it("asks people to answer the camera prompt while it waits", () => {
+    const { element, notifier } = createFixture();
+    notifier.build();
+
+    emit(notifier, "WAITING_FOR_WEBCAM_PERMISSION");
+
+    expect(element.querySelector(".explanation")?.textContent).toBe(
+      "Please choose Allow when you're asked for camera access.",
+    );
   });
 
   it("keeps notices local to each mounted widget", () => {

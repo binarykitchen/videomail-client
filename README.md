@@ -162,6 +162,8 @@ Some events include typed parameters exported by the package.
 
 The client shows and reports errors by default, unexpected exceptions included. Listen for `ERROR` to add your own logging or recovery.
 
+People sometimes take a while to answer the camera prompt, for example when a first launch on iOS asks for the camera and the microphone. After `timeouts.userMedia`, `WAITING_FOR_WEBCAM_PERMISSION` fires and a notice asks them to choose Allow, while the request keeps waiting. Only after two minutes without an answer does it fail.
+
 Videomail errors extend the native `Error` class with details for troubleshooting.
 
 A take that has started streaming can't be resumed, so any connection problem stops it. When the Videomail server rejects a take, the `ERROR` explains the server's own reason. When the connection drops instead, the error says "Recording interrupted", and its `cause.socket` holds the close code and reason for troubleshooting 🔌

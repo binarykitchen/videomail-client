@@ -129,7 +129,9 @@ const options: VideomailClientOptions = {
   },
 
   timeouts: {
-    userMedia: 20e3, // Milliseconds to allow for camera permission.
+    // Milliseconds before nudging people who haven't answered the camera prompt yet.
+    // The request keeps waiting for their answer, up to two minutes in total.
+    userMedia: 20e3,
     connection: 1e4, // Milliseconds to wait for the connection and for reads.
     pingInterval: 30e3, // Keep the connection alive while paused, in milliseconds.
     /*

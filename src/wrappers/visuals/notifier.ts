@@ -99,6 +99,14 @@ class Notifier extends Despot {
     this.notify("Loading webcam …");
   }
 
+  // Not an error: the camera request still waits for the answer, see UserMedia.acquire().
+  private onWaitingForWebcamPermission() {
+    this.notify(
+      "Waiting for camera access …",
+      "Please choose Allow when you're asked for camera access.",
+    );
+  }
+
   /*
    * Progress arrives for every confirmed frame and audio batch, up to 40 times a second 📈
    * The notice is an atomic live region, so each rewrite has screen readers and braille
@@ -167,6 +175,10 @@ class Notifier extends Despot {
 
     this.on("LOADING_USER_MEDIA", () => {
       this.onLoadingUserMedia();
+    });
+
+    this.on("WAITING_FOR_WEBCAM_PERMISSION", () => {
+      this.onWaitingForWebcamPermission();
     });
 
     this.on("USER_MEDIA_READY", (_params: VideomailUserMediaReadyParams) => {

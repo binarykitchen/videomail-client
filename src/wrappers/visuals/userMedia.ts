@@ -24,6 +24,12 @@ import getMaxCaptureWidth from "./recorder/getMaxCaptureWidth";
 
 const EVENT_ASCII = "|—O—|";
 
+/*
+ * Nobody needs longer than two minutes to answer the camera prompt. A browser that never
+ * answers, e.g. with a camera that hangs, still ends in an error and a report then.
+ */
+const MAX_CAMERA_PROMPT_WAIT_MS = 120_000;
+
 // An ended, disabled or muted track can sit inside an active stream without delivering media.
 function isLiveTrack(track: MediaStreamTrack) {
   return track.readyState === "live" && track.enabled && !track.muted;
@@ -38,6 +44,8 @@ interface MediaAcquisitionOptions {
 interface MediaAcquisitionCallbacks {
   onStream: (stream: MediaStream) => void;
   onError: (reason: unknown) => void;
+  // Called once an answer takes longer than the timeout. Without it, the request fails then.
+  onWaiting?: (() => void) | undefined;
 }
 
 interface StopParams {
@@ -196,13 +204,35 @@ class UserMedia extends Despot {
     this.cancelAcquisition();
     const acquisitionId = ++this.acquisitionId;
 
-    this.acquisitionTimeout.start(() => {
+    const giveUp = () => {
       if (!this.isCurrentAcquisition(acquisitionId)) {
         return;
       }
 
       this.cancelAcquisition();
       callbacks.onError(createNoAccessError(this.options));
+    };
+
+    this.acquisitionTimeout.start(() => {
+      if (!this.isCurrentAcquisition(acquisitionId)) {
+        return;
+      }
+
+      /*
+       * People may still be reading the prompt: a first launch on iOS asks for camera and
+       * microphone one after the other. A late Allow used to be thrown away behind an
+       * error, so nudge them instead and keep listening for their answer.
+       */
+      if (callbacks.onWaiting) {
+        callbacks.onWaiting();
+        this.acquisitionTimeout.start(
+          giveUp,
+          Math.max(MAX_CAMERA_PROMPT_WAIT_MS - options.timeout, options.timeout),
+        );
+        return;
+      }
+
+      giveUp();
     }, options.timeout);
 
     requestMediaStreamWithPermissions({

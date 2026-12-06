@@ -102,6 +102,8 @@ export interface VideomailEvents {
   VALIDATING: (params?: VideomailValidatingParams) => void;
   // The page has become visible.
   VISIBLE: () => void;
+  // Nobody has answered the camera permission prompt for a while. The request still waits.
+  WAITING_FOR_WEBCAM_PERMISSION: () => void;
   // The window's inner width has changed.
   WINDOW_RESIZE: (source: string) => void;
 }

@@ -2,11 +2,13 @@ import mergeWithDefaultOptions from "../../options/mergeWithDefaultOptions";
 import createNoAccessError from "../createNoAccessError";
 
 describe("createNoAccessError fn", () => {
-  it("explains that the system blocks webcam access", () => {
+  // Nobody answered for minutes, which doesn't mean the system blocks the camera.
+  it("asks people to allow camera access", () => {
     const options = mergeWithDefaultOptions({ reportErrors: false });
 
     expect(createNoAccessError(options)).toMatchObject({
-      explanation: "Your system does not let your browser access your webcam",
+      explanation:
+        "Please allow camera access when asked. If you already did, check that no other app is using your webcam.",
       message: "Unable to access webcam",
     });
   });

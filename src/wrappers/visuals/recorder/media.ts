@@ -300,6 +300,12 @@ abstract class RecorderMedia extends RecorderConnection {
             this.userMediaErrorCallback(reason, constraints);
           }
         },
+        // A replacement camera expects no prompt, so recovery keeps failing fast.
+        onWaiting: params?.recovering
+          ? undefined
+          : () => {
+              this.emit("WAITING_FOR_WEBCAM_PERMISSION");
+            },
       },
     );
   }
