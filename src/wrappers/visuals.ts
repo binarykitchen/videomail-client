@@ -341,14 +341,18 @@ class Visuals extends Despot {
   }
 
   public recordAgain() {
+    /*
+     * Through record(), not the recorder: a re-take deserves the same countdown as the
+     * first one. Starting right away left signers no time to get their hands ready.
+     */
     this.back(false, () => {
       if (this.options.loadUserMediaOnRecord) {
         this.once("SERVER_READY", () => {
-          this.recorder.record();
+          this.record();
         });
       } else {
         this.once("USER_MEDIA_READY", () => {
-          this.recorder.record();
+          this.record();
         });
       }
     });

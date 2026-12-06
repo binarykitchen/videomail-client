@@ -249,6 +249,27 @@ describe("Visuals", () => {
     expect(visuals.isHidden()).toBe(false);
   });
 
+  it("counts down before a re-take, too", () => {
+    vi.useFakeTimers();
+    const { visuals } = createFixture({ video: { countdown: 3, stretch: true } });
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+    // The server confirms going back straight away.
+    vi.spyOn(visuals.getRecorder(), "back").mockImplementation((cb) => {
+      cb?.();
+    });
+    const countdown = vi.fn();
+    visuals.on("COUNTDOWN", countdown);
+    visuals.build();
+    const events = visuals.getRecorder() as unknown as {
+      emit: (eventName: "USER_MEDIA_READY", params: object) => void;
+    };
+
+    visuals.recordAgain();
+    events.emit("USER_MEDIA_READY", {});
+
+    expect(countdown).toHaveBeenCalledOnce();
+  });
+
   it("emits COUNTDOWN when a countdown is configured", () => {
     vi.useFakeTimers();
     const { visuals } = createFixture({ video: { countdown: 3, stretch: true } });
