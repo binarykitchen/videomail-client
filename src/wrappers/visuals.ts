@@ -127,6 +127,15 @@ class Visuals extends Despot {
 
       this.on("PREVIEW", () => {
         this.endWaiting();
+
+        /*
+         * The server has the video once its preview arrives, so check Submit right away,
+         * after the replay shows. Waiting for canplaythrough alone left Submit disabled
+         * on slow mobile data, or for good when the preview failed to load.
+         */
+        queueMicrotask(() => {
+          this.container.validate();
+        });
       });
 
       this.on("BLOCKING", () => {

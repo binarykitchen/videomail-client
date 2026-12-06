@@ -94,6 +94,19 @@ describe("Replay", () => {
     );
   });
 
+  // iOS only fires canplaythrough thanks to that fragment, so a reused source needs it, too.
+  it("keeps the time fragment when it reuses a source", () => {
+    const { replay, visualsElement } = createFixture();
+    replay.build(visualsElement);
+    replay.setMp4Source("https://example.test/first.mp4");
+
+    replay.setMp4Source("https://example.test/second.mp4");
+
+    expect(replay.getVideoSource("mp4")?.getAttribute("src")).toMatch(
+      /^https:\/\/example\.test\/second\.mp4#t=/u,
+    );
+  });
+
   it("removes an existing source when its URL is cleared", () => {
     const { replay, visualsElement } = createFixture();
     replay.build(visualsElement);
@@ -202,6 +215,47 @@ describe("Replay", () => {
     replay.getElement()?.dispatchEvent(new Event("canplaythrough"));
 
     expect(listener).toHaveBeenCalledOnce();
+  });
+
+  describe("when its preview fails to load", () => {
+    // A preview with both formats, waiting for canplaythrough.
+    function showPreview() {
+      const fixture = createFixture({ reportErrors: false });
+      const { replay, visualsElement } = fixture;
+      replay.build(visualsElement);
+      replay.setMp4Source("https://example.test/preview.mp4");
+      replay.setWebMSource("https://example.test/preview.webm");
+      replay.show(undefined, undefined);
+
+      return fixture;
+    }
+
+    it("reports it and carries on, so Submit doesn't wait forever", () => {
+      const { replay } = showPreview();
+      const shown = vi.fn();
+      const reported = vi.fn();
+      replay.on("PREVIEW_SHOWN", shown);
+      replay.on("ERROR", reported);
+
+      // Source failures fire at each <source> and don't bubble.
+      replay.getVideoSource("webm")?.dispatchEvent(new Event("error"));
+
+      expect({
+        shown: shown.mock.calls.length,
+        message: reported.mock.calls[0]?.[0].err.message,
+        recoverable: reported.mock.calls[0]?.[0].recoverable,
+      }).toEqual({ shown: 1, message: "Preview failed to load", recoverable: true });
+    });
+
+    it("waits while the browser still has another source to try", () => {
+      const { replay } = showPreview();
+      const shown = vi.fn();
+      replay.on("PREVIEW_SHOWN", shown);
+
+      replay.getVideoSource("mp4")?.dispatchEvent(new Event("error"));
+
+      expect(shown).not.toHaveBeenCalled();
+    });
   });
 
   it("hides the replay video", () => {

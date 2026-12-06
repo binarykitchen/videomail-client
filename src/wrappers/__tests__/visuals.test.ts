@@ -462,6 +462,23 @@ describe("Visuals", () => {
     expect(visuals.validate()).toBe(true);
   });
 
+  // Slow mobile data used to keep Submit disabled until the preview could play through.
+  it("checks Submit as soon as the preview arrives", async () => {
+    const { container, visuals } = createFixture();
+    const validate = vi.spyOn(container, "validate");
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+    visuals.build();
+    const events = visuals.getRecorder() as unknown as {
+      emit: (eventName: "PREVIEW", params: object) => void;
+    };
+
+    events.emit("PREVIEW", { key: "preview-key" });
+    // It waits for a microtask, once the replay has shown.
+    await Promise.resolve();
+
+    expect(validate).toHaveBeenCalledOnce();
+  });
+
   it("returns to a hidden unbuilt state when unloaded", () => {
     const { visuals } = createFixture();
     visuals.build();

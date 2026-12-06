@@ -6,6 +6,7 @@ import { VideoType } from "../../types/VideoType";
 import getBrowser from "../../util/browser/getBrowser";
 import type { DespotEmitter } from "../../util/Despot";
 import Despot from "../../util/Despot";
+import createError from "../../util/error/createError";
 import calculateHeight from "../../util/html/dimensions/calculateHeight";
 import calculateWidth from "../../util/html/dimensions/calculateWidth";
 import canCalculateMissingDimension from "../../util/html/dimensions/canCalculateMissingDimension";
@@ -18,6 +19,18 @@ import pretty from "../../util/string/pretty";
 import type { UnloadParams } from "../container";
 import type Visuals from "../visuals";
 
+// The video failed as a whole, or its last <source> did. Failing captions don't count.
+function isFinalMediaError(event: Event, video: HTMLVideoElement) {
+  if (event.target === video) {
+    return true;
+  }
+
+  return (
+    event.target instanceof HTMLSourceElement &&
+    video.querySelector("source:last-of-type") === event.target
+  );
+}
+
 class Replay extends Despot {
   private readonly visuals: Visuals;
 
@@ -25,6 +38,48 @@ class Replay extends Despot {
   private replayElement?: HTMLVideoElement | undefined | null;
   private videomail?: Videomail | undefined;
   private canPlayThroughHandler?: (() => void) | undefined;
+
+  /*
+   * A preview that failed to load used to leave people stuck: canplaythrough never came,
+   * so Submit stayed disabled without a word why. Each <source> reports its own failure
+   * without bubbling, hence the capturing listener, see build().
+   */
+  private readonly handleMediaError = (event: Event) => {
+    const replayElement = this.replayElement;
+    const settle = this.canPlayThroughHandler;
+
+    // Nothing waits for this media any more, or the browser still tries another source.
+    if (!replayElement || !settle || !isFinalMediaError(event, replayElement)) {
+      return;
+    }
+
+    this.removeCanPlayThroughHandler();
+
+    if (this.videomail) {
+      // A standalone player has no notice to show, so its native controls tell instead.
+      this.options.logger.warn(
+        `Replay: the video failed to load (media error code ${replayElement.error?.code})`,
+      );
+    } else {
+      // Recoverable: the server has the video already, so sending it still works.
+      this.emit("ERROR", {
+        err: createError({
+          message: "Preview failed to load",
+          explanation:
+            "Your videomail is safe on our server, so you can still send it or record it again.",
+          options: this.options,
+          cause: {
+            mediaErrorCode: replayElement.error?.code,
+            networkState: replayElement.networkState,
+          },
+        }),
+        recoverable: true,
+      });
+    }
+
+    // Carry on as if it could play: Submit gets checked, and replay forms fill in.
+    settle();
+  };
 
   constructor(
     visuals: Visuals,
@@ -259,6 +314,9 @@ class Replay extends Despot {
       this.replayElement.crossOrigin = "anonymous";
     }
 
+    // Capturing, as failures of its <source> children don't bubble. Adding it twice is a no-op.
+    this.replayElement.addEventListener("error", this.handleMediaError, true);
+
     this.hide();
 
     if (this.options.video.autoPlay) {
@@ -306,6 +364,7 @@ class Replay extends Despot {
     this.options.logger.debug("Replay: unload()");
 
     this.removeCanPlayThroughHandler();
+    this.replayElement?.removeEventListener("error", this.handleMediaError, true);
 
     this.removeAllListeners();
 
@@ -357,6 +416,21 @@ class Replay extends Despot {
     }
   }
 
+  /*
+   * Every source starts a little way in, e.g. "…/videomail.mp4#t=0.13" 🍎
+   *
+   * iOS only preloads metadata. A start fragment makes WebKit call prepareToPlay(), which
+   * loads enough for a thumbnail and for canplaythrough. PREVIEW_SHOWN and REPLAY_SHOWN
+   * wait for that event, so every URL needs it, reused sources included. See
+   * https://muffinman.io/blog/hack-for-ios-safari-to-display-html-video-thumbnail/
+   */
+  private addStartFragment(url: string) {
+    // Ensure it's greater than the frame duration itself
+    const startSeconds = 2 * (1 / this.options.video.fps);
+
+    return `${url}#t=${startSeconds}`;
+  }
+
   private setVideoSource(type: string, src?: string, bustCache?: boolean) {
     if (!this.replayElement) {
       throw new Error("There is no replay element for appending a video source");
@@ -370,24 +444,15 @@ class Replay extends Despot {
     }
 
     if (!source) {
-      if (src) {
-        const { fps } = this.options.video;
-
-        // Ensure it's greater than the frame duration itself
-        const t = 2 * (1 / fps);
-
+      if (url) {
         source = document.createElement("source");
-        /*
-         * Ensures HTML video thumbnail turns up on iOS, see
-         * https://muffinman.io/blog/hack-for-ios-safari-to-display-html-video-thumbnail/
-         */
-        source.src = `${url}#t=${t}`;
+        source.src = this.addStartFragment(url);
         source.type = `video/${type}`;
 
         this.replayElement.appendChild(source);
       }
     } else if (url) {
-      source.setAttribute("src", url);
+      source.setAttribute("src", this.addStartFragment(url));
     } else {
       source.remove();
     }
