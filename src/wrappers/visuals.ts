@@ -1,5 +1,6 @@
 import type { ShowParams } from "../client";
 import type { Dimension } from "../types/dimension";
+import type { VideomailEvents } from "../types/events";
 import type { VideomailClientOptions } from "../types/options";
 import getBrowser from "../util/browser/getBrowser";
 import type { DespotEmitter } from "../util/Despot";
@@ -11,6 +12,7 @@ import hideElement from "../util/html/hideElement";
 import isHidden from "../util/html/isHidden";
 import showElement from "../util/html/showElement";
 import hasFixedVideoFrame from "../util/options/hasFixedVideoFrame";
+import ScreenWakeLock from "../util/ScreenWakeLock";
 import pretty from "../util/string/pretty";
 import type Container from "./container";
 import type { UnloadParams } from "./container";
@@ -20,6 +22,20 @@ import type { StopParams } from "./visuals/recorder";
 import Recorder from "./visuals/recorder";
 import Replay from "./visuals/replay";
 
+/*
+ * Events that can start or end a take, or bring the page back. Each one decides about the
+ * screen wake lock again. VISIBLE is in there, as browsers drop the lock on hidden pages.
+ */
+const SCREEN_WAKE_LOCK_EVENTS: readonly (keyof VideomailEvents)[] = [
+  "COUNTDOWN",
+  "RECORDING",
+  "RESUMING",
+  "PREVIEW",
+  "RESETTING",
+  "ERROR",
+  "VISIBLE",
+];
+
 class Visuals extends Despot {
   private readonly container: Container;
 
@@ -27,6 +43,7 @@ class Visuals extends Despot {
   private readonly recorder: Recorder;
   private readonly recorderInsides: RecorderInsides;
   private readonly notifier: Notifier;
+  private readonly screenWakeLock: ScreenWakeLock;
 
   private visualsElement?: HTMLElement | null | undefined;
   private built = false;
@@ -50,6 +67,7 @@ class Visuals extends Despot {
     this.recorder = new Recorder(this, this.replay, options, this.emitter);
     this.recorderInsides = new RecorderInsides(this, options, this.emitter);
     this.notifier = new Notifier(this, options, this.emitter);
+    this.screenWakeLock = new ScreenWakeLock(options.logger);
   }
 
   private buildNoScriptTag() {
@@ -136,6 +154,32 @@ class Visuals extends Despot {
       this.on("WINDOW_RESIZE", () => {
         this.correctDimensions();
       });
+
+      for (const eventName of SCREEN_WAKE_LOCK_EVENTS) {
+        this.on(eventName, () => {
+          /*
+           * Decide once every listener has run: COUNTDOWN fires before the countdown starts,
+           * and RESETTING before the countdown stops. A microtask still counts as part of
+           * the Record tap, which WebKit wants for the first lock.
+           */
+          queueMicrotask(() => {
+            this.updateScreenWakeLock();
+          });
+        });
+      }
+    }
+  }
+
+  // From the countdown until the server's preview arrives, a take can still get lost.
+  private shouldKeepScreenAwake() {
+    return Boolean(this.isCountingDown()) || this.recorder.hasTakeInProgress();
+  }
+
+  private updateScreenWakeLock() {
+    if (this.shouldKeepScreenAwake()) {
+      this.screenWakeLock.keep();
+    } else {
+      this.screenWakeLock.release();
     }
   }
 
@@ -324,6 +368,8 @@ class Visuals extends Despot {
     this.recorderInsides.unload();
     this.replay.unload(params);
     this.notifier.unload();
+    // Unloading ends any take, and the listeners that would release the lock go next.
+    this.screenWakeLock.release();
     this.removeAllListeners();
     this.eventsInitialized = false;
 

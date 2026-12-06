@@ -1035,6 +1035,14 @@ abstract class RecorderCapture extends RecorderMedia {
   }
 
   /*
+   * A take the user can still lose: from Record until the server's preview arrives,
+   * pauses and the wait for encoding included. The screen wake lock follows this.
+   */
+  public hasTakeInProgress() {
+    return this.recordingActive || this.mediaTransmissionStarted;
+  }
+
+  /*
    * Backpressure stops the frame loop until the socket drains, while the take's clock and
    * audio carry on 🚰 Looking idle there made Space call record() in the middle of a take,
    * and hiding the page didn't pause it.

@@ -223,6 +223,8 @@ An active take stays paused after that restart. A second stall shows the retryab
 
 Background and offscreen previews are not treated as frozen. Camera initialisation waits for actual playback and does not reload an attached live stream.
 
+From the countdown until the preview arrives, pauses included, the client asks the browser to keep the screen awake with the [Screen Wake Lock API](https://developer.mozilla.org/docs/Web/API/Screen_Wake_Lock_API). Signers keep their hands busy, and a phone that locks itself would pause the take. Browsers only grant the first lock to a tap, such as Record, and iOS supports it from 18.4. Native apps on older iOS can keep the screen on themselves between `COUNTDOWN` and `PREVIEW`. 🔆
+
 Recovery cannot reconnect a lost recording WebSocket or keep a take after the app process ends. Test the camera and microphone on physical devices, too.
 
 ### videomailClient.replay(videomail[, replayParentElementId])

@@ -1,6 +1,7 @@
 import type { VideomailCameraRecoveryFailedParams } from "../../types/events/params";
 import createError from "../../util/error/createError";
 import mergeWithDefaultOptions from "../../util/options/mergeWithDefaultOptions";
+import ScreenWakeLock from "../../util/ScreenWakeLock";
 import type Container from "../container";
 import Visuals from "../visuals";
 
@@ -258,6 +259,41 @@ describe("Visuals", () => {
     visuals.record();
 
     expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the screen awake from the Record tap", async () => {
+    vi.useFakeTimers();
+    const keep = vi
+      .spyOn(ScreenWakeLock.prototype, "keep")
+      .mockImplementation(() => undefined);
+    const { visuals } = createFixture({ video: { countdown: 3, stretch: true } });
+    visuals.build();
+
+    visuals.record();
+    // The decision waits for a microtask, once every COUNTDOWN listener has run.
+    await Promise.resolve();
+
+    expect(keep).toHaveBeenCalledOnce();
+  });
+
+  it("lets the screen sleep again once the countdown got reset", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(ScreenWakeLock.prototype, "keep").mockImplementation(() => undefined);
+    const release = vi
+      .spyOn(ScreenWakeLock.prototype, "release")
+      .mockImplementation(() => undefined);
+    const { visuals } = createFixture({ video: { countdown: 3, stretch: true } });
+    visuals.build();
+    visuals.record();
+    await Promise.resolve();
+    const events = visuals.getRecorder() as unknown as {
+      emit: (eventName: "RESETTING") => void;
+    };
+
+    events.emit("RESETTING");
+    await Promise.resolve();
+
+    expect(release).toHaveBeenCalledOnce();
   });
 
   it("delegates stopping to the recorder", () => {
