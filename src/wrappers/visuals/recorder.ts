@@ -274,12 +274,10 @@ class Recorder extends RecorderCapture {
     this.recorderElement.setAttribute("playsinline", "true");
     this.recorderElement.setAttribute("webkit-playsinline", "webkit-playsinline");
 
-    // Use inline styles because integrations can change the CSS class names.
-    this.recorderElement.style.transform = "rotateY(180deg)";
-    this.recorderElement.style["-webkit-transform"] = "rotateY(180deg)";
-    this.recorderElement.style["-moz-transform"] = "rotateY(180deg)";
-
     this.userMedia ??= new UserMedia(this, this.options, this.emitter);
+
+    // Before any camera answers, mirror by the facing mode about to be requested.
+    this.updateMirroring();
 
     this.show();
 

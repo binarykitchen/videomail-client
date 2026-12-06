@@ -176,6 +176,9 @@ abstract class RecorderCapture extends RecorderMedia {
       this.userMediaLoaded = true;
       this.userMediaTimeout.clear();
 
+      // The camera may have changed, e.g. after a switch, and mirroring follows it.
+      this.updateMirroring();
+
       if (this.shouldCreateNewLoopForMediaReady(params)) {
         this.loop = this.createLoop();
       }

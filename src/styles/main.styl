@@ -26,7 +26,7 @@ green-color         = #00d814
             border-radius inherit
             object-fit contain
             pointer-events none
-            transform scaleX(-1)
+            // No fixed mirroring: it copies the source video's, which back cameras don't have.
 
         &.fixedAspectRatio
             > video

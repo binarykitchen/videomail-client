@@ -46,6 +46,11 @@ function startCanvasCameraPreview(
     }
     nextDrawAt = now + PREVIEW_DRAW_INTERVAL_MS;
 
+    // The canvas stands in for the video, so it mirrors only when the video would, too.
+    if (canvas.style.transform !== video.style.transform) {
+      canvas.style.transform = video.style.transform;
+    }
+
     const { videoWidth, videoHeight } = video;
     if (canvas.width !== videoWidth || canvas.height !== videoHeight) {
       canvas.width = videoWidth;

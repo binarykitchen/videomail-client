@@ -1342,6 +1342,22 @@ describe("Recorder", () => {
     expect(recorder.getRawVisualUserMedia()?.style.transform).toBe("rotateY(180deg)");
   });
 
+  // A back camera films what's in front of the user, so text must not read backwards.
+  it("stops mirroring once a back camera is ready", () => {
+    const { recorder } = createFixture();
+    buildWithoutConnecting(recorder);
+    const internals = recorder as unknown as RecorderInternals;
+    const { userMedia } = internals;
+    if (!userMedia) {
+      throw new Error("Expected user media after building");
+    }
+    vi.spyOn(userMedia, "getVideoFacingMode").mockReturnValue("environment");
+
+    internals.onUserMediaReady();
+
+    expect(recorder.getRawVisualUserMedia()?.style.transform).toBe("");
+  });
+
   it("returns a bounding-box recorder height", () => {
     const { recorder } = createFixture();
     buildWithoutConnecting(recorder);

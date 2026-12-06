@@ -75,6 +75,28 @@ abstract class RecorderMedia extends RecorderConnection {
     this.userMedia?.showCanvasPreview();
   }
 
+  /*
+   * Mirrors the live preview like a mirror, but for front cameras only 🪞
+   *
+   * A back camera films what's in front of the user. Mirroring it made text read backwards
+   * and panning move the wrong way. Captured frames never get mirrored. Inline styles,
+   * because integrations can change the CSS class names.
+   */
+  protected updateMirroring() {
+    if (!this.recorderElement) {
+      return;
+    }
+
+    this.recorderElement.style.transform = this.isFacingBack() ? "" : "rotateY(180deg)";
+  }
+
+  // Browsers tell which camera they picked. Desktop webcams don't, so go by what we asked for.
+  private isFacingBack() {
+    const facingMode = this.userMedia?.getVideoFacingMode() ?? this.facingMode;
+
+    return facingMode === "environment";
+  }
+
   private showUserMedia() {
     // Wait for the connection before showing the camera.
     // See https://github.com/binarykitchen/videomail.io/issues/323.

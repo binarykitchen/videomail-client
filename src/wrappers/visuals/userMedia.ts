@@ -606,6 +606,15 @@ class UserMedia extends Despot {
     return this.videoTrackLabel;
   }
 
+  // The camera the browser picked, e.g. "user" or "environment". Desktop webcams say nothing.
+  public getVideoFacingMode() {
+    if (!this.currentVisualStream) {
+      return undefined;
+    }
+
+    return getFirstVideoTrack(this.currentVisualStream)?.getSettings().facingMode;
+  }
+
   public isReady() {
     return Boolean(
       this.rawVisualUserMedia?.srcObject || this.rawVisualUserMedia?.currentSrc,
