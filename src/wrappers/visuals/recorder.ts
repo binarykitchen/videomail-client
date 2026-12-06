@@ -167,6 +167,8 @@ class Recorder extends RecorderCapture {
     this.stopConnecting();
     this.reconnecting = false;
     this.reconnectAttempts = 0;
+    // A rebuilt recorder's first connection gets its retries again.
+    this.connectionOpenedAt = undefined;
 
     if (this.userMedia) {
       // prevents https://github.com/binarykitchen/videomail-client/issues/114

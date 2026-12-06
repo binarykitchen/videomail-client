@@ -6,6 +6,7 @@ import type { RecordingStats } from "../../types/RecordingStats";
 import type { DespotEmitter } from "../../util/Despot";
 import createError from "../../util/error/createError";
 import getEventDetails from "../../util/error/getEventDetails";
+import VideomailError from "../../util/error/VideomailError";
 import getAutomationSignals from "../../util/getAutomationSignals";
 import isChromatic from "../../util/isChromatic";
 import isEvent from "../../util/isEvent";
@@ -21,6 +22,13 @@ import encodeJson from "./stream/util/encodeJson";
 
 type ConnectionFailureReason = "timeout" | "closed" | "error";
 type RecorderOutgoingCommandArgs = VideomailCommandArgs | RecordingStats;
+
+/*
+ * A first connection that fails gets this many more tries before people see a notice.
+ * One slow handshake on mobile data, or a server restarting for a deploy, shouldn't greet
+ * them with an error. A server that never answers still has to end in one.
+ */
+const MAX_FIRST_CONNECTION_RETRIES = 2;
 
 abstract class RecorderConnection extends RecorderStreamWriter {
   protected readonly connectionTimeout = new Timeout(() => {
@@ -47,7 +55,8 @@ abstract class RecorderConnection extends RecorderStreamWriter {
 
   protected pingInterval?: number | undefined;
 
-  private connectionOpenedAt?: number | undefined;
+  // Unset until a socket opens, so the first connection gets its retries, see wantsRetry().
+  protected connectionOpenedAt?: number | undefined;
 
   protected abstract executeCommand(command: VideomailCommand): void;
   public abstract isUserMediaLoaded(): boolean | undefined;
@@ -272,11 +281,30 @@ abstract class RecorderConnection extends RecorderStreamWriter {
   }
 
   private canRetryConnection() {
-    return this.reconnecting && this.isOnline() && !this.unloaded && !this.blocking;
+    return this.wantsRetry() && this.isOnline() && !this.unloaded && !this.blocking;
+  }
+
+  /*
+   * Lost connections retry for as long as it takes. A first one only gets a couple more
+   * tries, then a notice that no longer locks the form, see failConnection().
+   */
+  private wantsRetry() {
+    return (
+      this.reconnecting ||
+      (this.isFirstConnection() && this.reconnectAttempts < MAX_FIRST_CONNECTION_RETRIES)
+    );
+  }
+
+  // Nothing has connected since the recorder got built.
+  private isFirstConnection() {
+    return this.connectionOpenedAt === undefined;
   }
 
   private shouldContinueReconnect() {
-    return this.reconnecting && !this.unloaded && !this.blocking;
+    // A first connection's retry was already budgeted when it got scheduled.
+    return (
+      (this.reconnecting || this.isFirstConnection()) && !this.unloaded && !this.blocking
+    );
   }
 
   private isOnline() {
@@ -352,8 +380,9 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     let explanation: string;
 
     if (!online) {
+      // The container reconnects on the browser's online event, so nobody has to reload.
       explanation =
-        "Your device appears to be offline. Please check your internet connection and try again.";
+        "Your device appears to be offline. The recorder reconnects as soon as it's back online.";
     } else if (cause === "timeout") {
       explanation = `The server at ${url2Connect} did not respond within ${this.options.timeouts.connection}ms, even though your device is online. This usually points to a firewall or proxy silently dropping the connection. Please try a different network. If the problem persists, contact us.`;
     } else if (cause === "error") {
@@ -373,9 +402,16 @@ abstract class RecorderConnection extends RecorderStreamWriter {
       exc: socketError
         ? new Error("WebSocket connection error", { cause: socketError })
         : undefined,
+      // Tells the container that reconnecting heals this one, see Container.canRecover().
+      classList: [VideomailError.CONNECTION_PROBLEM],
     });
 
-    this.emit("ERROR", { err });
+    /*
+     * Recoverable: nothing got recorded yet, so there's nothing to lock. A blocking notice
+     * used to disable the whole form, text fields included, and the recorder refused to
+     * reconnect. Without a reload button, as in apps, people had to force-quit.
+     */
+    this.emit("ERROR", { err, recoverable: true });
   }
 
   private shouldIgnoreConnectionFailure() {

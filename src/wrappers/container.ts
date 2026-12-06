@@ -58,6 +58,8 @@ class Container extends Despot {
   private form: Form | undefined;
 
   private hasError = false;
+  // Only a connection problem errored, which reconnecting heals, see canRecover().
+  private hasConnectionProblem = false;
   private submitted = false;
   private pendingHostSubmission: { key: string; response: VideomailResponse } | undefined;
   private lastValidation = false;
@@ -112,6 +114,13 @@ class Container extends Despot {
     }
 
     this.unload({ e });
+  };
+
+  // Back online after a connection problem, e.g. off Wi-Fi onto mobile data: reconnect.
+  private readonly handleOnline = () => {
+    if (this.built) {
+      this.recoverConnection();
+    }
   };
 
   private readonly handleKeyDown = (e: KeyboardEvent) => {
@@ -327,6 +336,7 @@ class Container extends Despot {
 
   private processError(err: VideomailError, recoverable?: boolean) {
     this.hasError = true;
+    this.hasConnectionProblem = err.isConnectionProblem();
 
     this.options.logger.error(err.stack ?? err.message);
 
@@ -359,6 +369,7 @@ class Container extends Despot {
 
     if (!playerOnly) {
       document.addEventListener("visibilitychange", this.handleVisibilityChange);
+      window.addEventListener("online", this.handleOnline);
     }
 
     if (this.options.enableSpace) {
@@ -387,6 +398,13 @@ class Container extends Despot {
     // A failed recovery keeps the take paused, but it is still worth a report.
     this.on("CAMERA_RECOVERY_FAILED", ({ err }) => {
       this.errorReporter.report(err);
+    });
+
+    // Connected again, so a connection problem no longer holds anything back.
+    this.on("CONNECTED", () => {
+      if (this.hasConnectionProblem) {
+        this.hasError = this.hasConnectionProblem = false;
+      }
     });
 
     this.on("WINDOW_RESIZE", () => {
@@ -448,6 +466,7 @@ class Container extends Despot {
   private removeBrowserEventListeners() {
     window.removeEventListener("resize", this.handleWindowResize);
     window.removeEventListener("pagehide", this.handlePageHide);
+    window.removeEventListener("online", this.handleOnline);
     this.containerElement?.removeEventListener("keydown", this.handleKeyDown);
     document.removeEventListener("visibilitychange", this.handleVisibilityChange);
   }
@@ -599,7 +618,7 @@ class Container extends Despot {
   public hide() {
     this.options.logger.debug("Container: hide()");
 
-    this.hasError = false;
+    this.hasError = this.hasConnectionProblem = false;
 
     if (this.isRecording()) {
       this.pause();
@@ -702,8 +721,13 @@ class Container extends Despot {
     return this.visuals.recoverCamera();
   }
 
+  /*
+   * Errors usually hold recovery back. A connection problem is the exception: reconnecting
+   * is exactly what heals it. The recorder itself still won't reconnect behind a blocking
+   * error, see RecorderConnection.canRecoverConnection().
+   */
   private canRecover() {
-    return this.built && !this.hasError && !this.submitted;
+    return this.built && !this.submitted && (!this.hasError || this.hasConnectionProblem);
   }
 
   private emitValidating(event?: Event) {

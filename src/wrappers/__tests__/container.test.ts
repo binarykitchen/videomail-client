@@ -1,19 +1,25 @@
 import type { FormMethodType } from "../../api/http/FormMethod";
 import { FormMethod } from "../../api/http/FormMethod";
 import Resource from "../../api/http/Resource";
+import createError from "../../util/error/createError";
+import VideomailError from "../../util/error/VideomailError";
 import mergeWithDefaultOptions from "../../util/options/mergeWithDefaultOptions";
 import Container from "../container";
 import type { FormInputs } from "../form";
 
 interface ContainerInternals {
   options: ReturnType<typeof mergeWithDefaultOptions>;
-  emit: (eventName: "ERROR", params: { exc: unknown }) => void;
+  emit: (
+    eventName: "ERROR",
+    params: { exc?: unknown; err?: VideomailError; recoverable?: boolean },
+  ) => void;
   emitter: { events: Partial<Record<string, unknown[]>> };
   visuals: {
     pauseOrResume: () => void;
     recordOrStop: () => void;
     record: () => void;
     show: () => void;
+    getRecorder: () => { recoverConnection: () => void };
     getRecordingDimensions: () => { width: number; height: number } | undefined;
     getRecorderWidth: (responsive: boolean) => { unit: string; value: number };
     getRecorderHeight: (responsive: boolean) => { unit: string; value: number };
@@ -1045,6 +1051,46 @@ describe("Container", () => {
           [expect.stringContaining(`Error: ${message}`)],
         ]).flat(),
         warnings: [[`Unable to show message ${message} because notifyElement is empty`]],
+      });
+    });
+
+    describe("when the browser comes back online", () => {
+      // A built container with its errors kept quiet and its recorder's reconnect watched.
+      function createOnlineFixture() {
+        const options = mergeWithDefaultOptions({ reportErrors: false });
+        const container = new Container(options);
+        container.build();
+        visibilityContainers.add(container);
+        vi.spyOn(options.logger, "error").mockImplementation(() => undefined);
+        const reconnect = vi
+          .spyOn(getInternals(container).visuals.getRecorder(), "recoverConnection")
+          .mockImplementation(() => undefined);
+
+        return { container, options, reconnect };
+      }
+
+      it("reconnects after a connection problem", () => {
+        const { container, options, reconnect } = createOnlineFixture();
+        const err = createError({
+          message: "Unable to connect to the server",
+          classList: [VideomailError.CONNECTION_PROBLEM],
+          options,
+        });
+        getInternals(container).emit("ERROR", { err, recoverable: true });
+
+        window.dispatchEvent(new Event("online"));
+
+        expect(reconnect).toHaveBeenCalledOnce();
+      });
+
+      it("leaves other errors alone", () => {
+        const { container, options, reconnect } = createOnlineFixture();
+        const err = createError({ message: "Permission denied", options });
+        getInternals(container).emit("ERROR", { err });
+
+        window.dispatchEvent(new Event("online"));
+
+        expect(reconnect).not.toHaveBeenCalled();
       });
     });
   });

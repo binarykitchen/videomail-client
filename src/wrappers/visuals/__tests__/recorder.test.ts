@@ -1614,22 +1614,39 @@ describe("Recorder", () => {
     expect(internals.connectionPhase).toBe("connecting");
   });
 
-  it("still reports a failure before any connection was established", () => {
+  // One slow handshake on mobile data shouldn't greet people with an error straight away.
+  it("retries a first connection twice, then reports it as a recoverable connection problem", () => {
+    vi.useFakeTimers();
     const { options, recorder } = createFixture();
     options.reportErrors = false;
-
     const internals = recorder as unknown as RecorderInternals;
-    let reportedError: Error | undefined;
-    recorder.on("ERROR", ({ err }) => {
-      reportedError = err;
+    // Every retry fails straight away, like a server that keeps refusing.
+    const retry = vi.spyOn(internals, "initSocket").mockImplementation(() => {
+      internals.handleConnectionFailure({
+        url2Connect: options.socketUrl,
+        cause: "error",
+      });
     });
+    const reported = vi.fn();
+    recorder.on("ERROR", reported);
 
-    internals.handleConnectionFailure({
-      url2Connect: "wss://videomail.io/ws",
-      cause: "error",
+    internals.handleConnectionFailure({ url2Connect: options.socketUrl, cause: "error" });
+    // The existing backoff: one second, then two.
+    vi.advanceTimersByTime(3000);
+
+    expect({
+      retries: retry.mock.calls.length,
+      errors: reported.mock.calls.length,
+      message: reported.mock.calls[0]?.[0].err.message,
+      recoverable: reported.mock.calls[0]?.[0].recoverable,
+      connectionProblem: reported.mock.calls[0]?.[0].err.isConnectionProblem(),
+    }).toEqual({
+      retries: 2,
+      errors: 1,
+      message: "Unable to connect to the server",
+      recoverable: true,
+      connectionProblem: true,
     });
-
-    expect(reportedError?.message).toBe("Unable to connect to the server");
   });
 
   it("marks initial transport failures separately from recorded-media failures", () => {
@@ -1639,7 +1656,7 @@ describe("Recorder", () => {
     const reported = vi.fn();
     recorder.on("ERROR", reported);
 
-    internals.handleConnectionFailure({ url2Connect: options.socketUrl, cause: "error" });
+    internals.failConnection({ url2Connect: options.socketUrl, cause: "error" });
 
     expect(reported).toHaveBeenCalledWith(
       expect.objectContaining({

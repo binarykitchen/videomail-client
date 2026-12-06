@@ -38,6 +38,8 @@ class VideomailError extends HTTPVideomailError {
   public static readonly MEDIA_DEVICE_NOT_SUPPORTED = "MediaDeviceNotSupported";
   public static readonly BROWSER_PROBLEM = "browser-problem";
   public static readonly WEBCAM_PROBLEM = "webcam-problem";
+  // The server couldn't be reached. Reconnecting heals it, unlike most other errors.
+  public static readonly CONNECTION_PROBLEM = "connection-problem";
   public static readonly OVERCONSTRAINED = "OverconstrainedError";
   public static readonly NOT_READABLE_ERROR = "NotReadableError";
   public static readonly SECURITY_ERROR = "SecurityError";
@@ -92,6 +94,10 @@ class VideomailError extends HTTPVideomailError {
 
   public isBrowserProblem() {
     return this.hasClass(VideomailError.BROWSER_PROBLEM);
+  }
+
+  public isConnectionProblem() {
+    return Boolean(this.hasClass(VideomailError.CONNECTION_PROBLEM));
   }
 
   // The notifier uses these classes to style different errors.
