@@ -297,7 +297,10 @@ abstract class RecorderStreamWriter extends Despot {
       return;
     }
 
-    // A stalled socket may never drain, so bound how long the take can wait.
+    /*
+     * A stalled socket may never drain, so bound how long the take can wait. With its own
+     * deadline: the connection's ten seconds ended takes after a short dip in mobile data.
+     */
     this.backpressureTimeout.start(() => {
       if (this.shouldIgnoreBackpressureTimeout()) {
         return;
@@ -312,7 +315,7 @@ abstract class RecorderStreamWriter extends Despot {
       });
 
       this.failMediaTransmission(err);
-    }, this.options.timeouts.connection);
+    }, this.options.timeouts.uploadStall);
   }
 
   // Keep the first deadline, so further full writes can't keep pushing it back.

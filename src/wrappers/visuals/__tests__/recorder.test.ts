@@ -2111,7 +2111,7 @@ describe("Recorder", () => {
       const internals = recorder as unknown as RecorderInternals;
       const stream = createFakeStream(() => false);
       options.reportErrors = false;
-      options.timeouts.connection = 100;
+      options.timeouts.uploadStall = 100;
       internals.stream = stream;
       internals.mediaTransmissionStarted = true;
 

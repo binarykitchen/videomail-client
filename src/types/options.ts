@@ -117,6 +117,8 @@ export interface VideomailClientOptions {
     userMedia: number;
     connection: number;
     pingInterval: number;
+    submission: number;
+    uploadStall: number;
   };
 
   loadUserMediaOnRecord: boolean;

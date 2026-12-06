@@ -130,8 +130,15 @@ const options: VideomailClientOptions = {
 
   timeouts: {
     userMedia: 20e3, // Milliseconds to allow for camera permission.
-    connection: 1e4, // Milliseconds to wait for the connection.
+    connection: 1e4, // Milliseconds to wait for the connection and for reads.
     pingInterval: 30e3, // Keep the connection alive while paused, in milliseconds.
+    /*
+     * Milliseconds for sending a videomail or the host form. More than a connection gets:
+     * on weak mobile data, an aborted request may still finish on the server.
+     */
+    submission: 60e3,
+    // Milliseconds a take may wait for a stalled upload, e.g. in a lift, before it fails.
+    uploadStall: 30e3,
   },
 
   loadUserMediaOnRecord: false, // Wait for Record before asking for camera access.

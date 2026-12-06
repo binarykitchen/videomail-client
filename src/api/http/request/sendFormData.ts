@@ -42,7 +42,8 @@ function sendFormData(
       },
       body: encode(formData),
     },
-    timeoutMs: options.timeouts.connection,
+    // Same as videomail writes: the host may still be processing a slow submission.
+    timeoutMs: options.timeouts.submission,
   });
 }
 

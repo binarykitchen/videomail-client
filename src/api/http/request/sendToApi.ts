@@ -24,7 +24,8 @@ function sendToApi(
       // The API can be cross-origin, so send session cookies explicitly.
       credentials: "include",
     },
-    timeoutMs: options.timeouts.connection,
+    // Not the connection timeout: giving up early on a slow upload invites a duplicate retry.
+    timeoutMs: options.timeouts.submission,
   });
 }
 

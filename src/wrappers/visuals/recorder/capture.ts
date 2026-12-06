@@ -1110,7 +1110,7 @@ abstract class RecorderCapture extends RecorderMedia {
   /*
    * Encoded frames tick the record timer, but none come while capture waits for the
    * upload ⏲️ The take's clock runs on, so the countdown used to freeze for up to
-   * timeouts.connection, and the time limit went unchecked meanwhile.
+   * timeouts.uploadStall, and the time limit went unchecked meanwhile.
    */
   private tickTimerWhileWaitingForUpload() {
     if (this.uploadWaitTicker !== undefined || !this.isWaitingForUpload()) {
