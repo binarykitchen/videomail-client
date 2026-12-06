@@ -93,6 +93,22 @@ describe("RecorderInsides", () => {
     expect(element.querySelector(".recordTimer")?.textContent).toBe("0:45");
   });
 
+  it("shows the byte warning in a status region without replacing the timer", () => {
+    const { element, options, recorderInsides } = createFixture();
+    recorderInsides.build();
+    emitRecording(recorderInsides);
+    const events = recorderInsides as unknown as {
+      emit: (eventName: "RECORDING_LIMIT_NEAR") => void;
+    };
+
+    events.emit("RECORDING_LIMIT_NEAR");
+
+    expect({
+      warning: element.querySelector(".recordLimitNote[role=status]")?.textContent,
+      timer: element.querySelector(".recordTimer")?.textContent,
+    }).toEqual({ warning: options.text.recordingLimitNear, timer: "0:30" });
+  });
+
   it("unloads an active countdown", () => {
     const { recorderInsides } = createFixture();
     recorderInsides.build();

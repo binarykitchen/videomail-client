@@ -68,8 +68,13 @@ class Recorder extends RecorderCapture {
     try {
       this.logCommand(command);
 
+      if (isProgressCommand(command)) {
+        this.updateRecordingBudget(command.args?.recordingBudget);
+      }
+
       switch (command.command) {
         case "ready":
+          this.prepareRecordingBudget(command.args?.recordingBudget);
           this.emit("SERVER_READY");
 
           if (!this.userMediaTimeout.isPending()) {

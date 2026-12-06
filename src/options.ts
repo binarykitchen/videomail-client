@@ -108,6 +108,7 @@ const options: VideomailClientOptions = {
     sending: "Teleporting",
     encoding: "Encoding",
     limitReached: "Limit reached",
+    recordingLimitNear: "Recording is nearly full. It will stop automatically.",
     audioOff: "Audio off",
     audioOn: "Audio on",
     buttons: {

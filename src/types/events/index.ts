@@ -71,6 +71,8 @@ export interface VideomailEvents {
   PROGRESS: (params: VideomailProgressParams) => void;
   // Recording is in progress.
   RECORDING: (params: VideomailRecordingParams) => void;
+  // The server's recording byte limit is near.
+  RECORDING_LIMIT_NEAR: () => void;
   // The submitted video is visible.
   REPLAY_SHOWN: () => void;
   // Resetting to the initial state.

@@ -1,8 +1,12 @@
 import type { WriteStreamParams } from "../../../api/websockets/RecorderStreamWriter";
+import RecordingBudget from "../../../api/websockets/RecordingBudget";
 import concatBytes from "../../../api/websockets/stream/util/concatBytes";
 import encodeJson from "../../../api/websockets/stream/util/encodeJson";
 import Constants from "../../../constants";
-import type { VideomailCommandArgs } from "../../../types/command";
+import type {
+  RecordingBudgetSnapshot,
+  VideomailCommandArgs,
+} from "../../../types/command";
 import type { Dimension } from "../../../types/dimension";
 import type { VideomailUserMediaReadyParams } from "../../../types/events/params";
 import type { VideomailClientOptions } from "../../../types/options";
@@ -66,6 +70,8 @@ abstract class RecorderCapture extends RecorderMedia {
 
   private stopAfterFrameEncoding = false;
 
+  private recordingBudget?: RecordingBudget | undefined;
+
   /*
    * Where frames start in image.types 🐌
    *
@@ -109,6 +115,51 @@ abstract class RecorderCapture extends RecorderMedia {
     this.replay = replay;
   }
 
+  protected prepareRecordingBudget(snapshot?: RecordingBudgetSnapshot) {
+    this.recordingBudget =
+      snapshot === undefined ? undefined : new RecordingBudget(snapshot);
+  }
+
+  protected updateRecordingBudget(snapshot?: RecordingBudgetSnapshot) {
+    if (snapshot !== undefined) {
+      this.recordingBudget?.acknowledge(snapshot);
+    }
+  }
+
+  private stopAtByteLimit() {
+    // The last frame may still finish encoding after Stop has already been requested.
+    if (!this.recordingActive) {
+      return;
+    }
+
+    if (this.framesCount === 0) {
+      this.handleTransportFailure(
+        createError({
+          message: "Not enough recording space",
+          explanation: "The recording limit was reached before a video frame could fit.",
+          options: this.options,
+        }),
+      );
+    } else {
+      this.visuals.stop({ limitReached: true });
+    }
+  }
+
+  private canSendMedia(byteLength: number, frameType?: string) {
+    const limit = this.recordingBudget?.reserve(byteLength, frameType);
+
+    if (limit === "full") {
+      this.stopAtByteLimit();
+      return false;
+    }
+
+    if (limit === "near" && this.recordingActive) {
+      this.emit("RECORDING_LIMIT_NEAR");
+    }
+
+    return true;
+  }
+
   // Audio callbacks can still arrive after Stop or while recording is interrupted.
   private shouldSkipAudioSample() {
     return (
@@ -121,7 +172,7 @@ abstract class RecorderCapture extends RecorderMedia {
 
   // Already 16-bit PCM bytes: the audio recorder encodes them, no Node Buffer involved.
   protected override onAudioSample(pcmBytes: Uint8Array) {
-    if (this.shouldSkipAudioSample()) {
+    if (this.shouldSkipAudioSample() || !this.canSendMedia(pcmBytes.byteLength)) {
       return;
     }
 
@@ -734,6 +785,10 @@ abstract class RecorderCapture extends RecorderMedia {
         return;
       }
 
+      if (!this.canSendMedia(imageBytes.byteLength, blob.type)) {
+        return;
+      }
+
       // The image first, then its JSON control part, just as the server reads them.
       const frameBytes = concatBytes([imageBytes, encodeJson({ frameNumber })]);
 
@@ -745,7 +800,9 @@ abstract class RecorderCapture extends RecorderMedia {
       });
 
       this.logFrameRate(frameNumber);
-      this.visuals.checkTimer(this.getIntervalSum());
+      if (this.recordingActive) {
+        this.visuals.checkTimer(this.getIntervalSum());
+      }
     } catch (exc) {
       if (generation === this.captureGeneration) {
         this.emit("ERROR", { exc });

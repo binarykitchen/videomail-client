@@ -83,6 +83,7 @@ function createFixture() {
   const element = document.createElement("div");
   const limitWidth = vi.fn((width) => ({ unit: "px", value: width }));
   const checkTimer = vi.fn<(elapsedTime: number) => void>();
+  const stop = vi.fn<Visuals["stop"]>();
   const visuals = {
     appendChild: (child: HTMLElement) => element.appendChild(child),
     checkTimer,
@@ -91,6 +92,7 @@ function createFixture() {
     isNotifying: vi.fn(() => false),
     limitHeight: vi.fn((height) => ({ unit: "px", value: height })),
     limitWidth,
+    stop,
   } as unknown as Visuals;
   const resetReplay = vi.fn();
   const replay = {
@@ -102,6 +104,9 @@ function createFixture() {
     video: { height: 300, stretch: true, width: 400 },
   });
   const recorder = new Recorder(visuals, replay, options);
+  stop.mockImplementation((params) => {
+    recorder.stop(params);
+  });
 
   return {
     checkTimer,
@@ -111,6 +116,7 @@ function createFixture() {
     recorder,
     replay,
     resetReplay,
+    stop,
     visuals,
   };
 }
@@ -2171,6 +2177,84 @@ describe("Recorder", () => {
       buffersBeforeDrain: [firstBuffer],
       buffersAfterDrain: [firstBuffer, secondBuffer],
       samplesCount: 2,
+    });
+  });
+
+  it("warns and sends Stop behind queued audio without counting the sample that would not fit", async () => {
+    vi.useFakeTimers();
+    const fixture = recordFrames();
+    const { options, recorder, stop, userMedia } = fixture;
+    const { encodings, internals, stream, writes } = prepareFrameCapture(fixture);
+    const recordingBudget = { remainingBytes: 1000, mediaCount: 0, maxFrameBytes: 800 };
+    const near = vi.fn();
+    recorder.on("RECORDING_LIMIT_NEAR", near);
+    options.audio.enabled = true;
+    vi.spyOn(userMedia, "getAudioSampleRate").mockReturnValue(48_000);
+    internals.executeCommand({ command: "ready", args: { recordingBudget } });
+    internals.draw(0, 0);
+    encodings[0]?.callback(new Blob([new Uint8Array(600)], { type: "image/webp" }));
+    await internals.frameEncoding;
+    internals.executeCommand({
+      command: "confirmFrame",
+      args: {
+        frame: 1,
+        recordingBudget: { ...recordingBudget, remainingBytes: 400, mediaCount: 1 },
+      },
+    });
+
+    internals.streamBackpressured = true;
+    internals.onAudioSample(new Uint8Array(200));
+    internals.onAudioSample(new Uint8Array(120));
+    const stopsAtWarning = stop.mock.calls.length;
+    internals.onAudioSample(new Uint8Array(100));
+    await vi.advanceTimersByTimeAsync(60);
+    const writesBeforeDrain = writes.length;
+    internals.handleStreamDrain(stream);
+
+    expect({
+      warnings: near.mock.calls.length,
+      stopsAtWarning,
+      stop: stop.mock.calls,
+      writesBeforeDrain,
+      audio: writes.slice(1, -1).map((write) => write.length),
+      command: JSON.parse(writes.at(-1)?.toString() ?? ""),
+    }).toMatchObject({
+      warnings: 1,
+      stopsAtWarning: 0,
+      stop: [[{ limitReached: true }]],
+      writesBeforeDrain: 1,
+      audio: [200, 120],
+      command: {
+        command: "stop",
+        args: { framesCount: 1, samplesCount: 2, sampleRate: 48_000 },
+      },
+    });
+  });
+
+  it("stops before sending a frame that would exceed the byte budget", async () => {
+    vi.useFakeTimers();
+    const fixture = recordFrames();
+    const { encodings, internals, writes } = prepareFrameCapture(fixture);
+    internals.executeCommand({
+      command: "ready",
+      args: {
+        recordingBudget: { remainingBytes: 1000, mediaCount: 0, maxFrameBytes: 800 },
+      },
+    });
+    internals.draw(0, 0);
+    encodings[0]?.callback(new Blob([new Uint8Array(600)], { type: "image/webp" }));
+    await internals.frameEncoding;
+    internals.draw(0, 0);
+    encodings[1]?.callback(new Blob([new Uint8Array(401)], { type: "image/webp" }));
+    await internals.frameEncoding;
+    await vi.advanceTimersByTimeAsync(60);
+
+    expect({
+      writes: writes.length,
+      command: JSON.parse(writes.at(-1)?.toString() ?? ""),
+    }).toMatchObject({
+      writes: 2,
+      command: { command: "stop", args: { framesCount: 1 } },
     });
   });
 

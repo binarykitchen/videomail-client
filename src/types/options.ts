@@ -94,6 +94,7 @@ export interface VideomailClientOptions {
     sending: string;
     encoding: string;
     limitReached: string;
+    recordingLimitNear: string;
     audioOff: string;
     audioOn: string;
     buttons: {

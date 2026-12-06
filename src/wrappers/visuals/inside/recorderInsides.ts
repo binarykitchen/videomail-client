@@ -101,6 +101,10 @@ class RecorderInsides extends Despot {
       this.startRecording();
     });
 
+    this.on("RECORDING_LIMIT_NEAR", () => {
+      this.recordNote.setLimitNote(this.options.text.recordingLimitNear);
+    });
+
     this.on("RESUMING", () => {
       this.facingMode?.hide();
       this.hidePause();

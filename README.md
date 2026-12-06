@@ -96,6 +96,8 @@ Camera constraints use these dimensions as ideals. Captured frames use the camer
 
 Frames keep the size they got when the take started. If the camera picture changes shape mid-take, for example on a phone that gets turned, it fits inside with black bars instead of getting squeezed.
 
+On servers that report a recording byte budget, the recorder warns when space is nearly full and stops in time to make a preview. Set `text.recordingLimitNear` to translate the warning. The configured time limit still applies.
+
 The examples in [src/stories](https://github.com/binarykitchen/videomail-client/tree/master/src/stories) show common configurations.
 
 ## Audio
