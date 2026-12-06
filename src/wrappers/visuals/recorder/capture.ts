@@ -16,6 +16,7 @@ import type Visuals from "../../visuals";
 import type Replay from "../replay";
 import type { EncodeTiming } from "./encodeTiming";
 import { addEncodeTime, isTooSlowForFrameRate } from "./encodeTiming";
+import getFrameDrawRect from "./getFrameDrawRect";
 import getFrameQuality from "./getFrameQuality";
 import RecorderMedia from "./media";
 import { calculateProgress, getConfirmedProgressNumber } from "./progress";
@@ -80,6 +81,9 @@ abstract class RecorderCapture extends RecorderMedia {
 
   // Ticks the record timer while no frames come, see tickTimerWhileWaitingForUpload().
   private uploadWaitTicker?: number | undefined;
+
+  // The camera picture's size at the last frame, e.g. "480×640", to spot turns mid-take.
+  private pictureSize?: string | undefined;
 
   protected canvas?: HTMLCanvasElement | undefined;
 
@@ -805,7 +809,7 @@ abstract class RecorderCapture extends RecorderMedia {
           throw new Error("Unable to draw an image without a defined canvas");
         }
 
-        context.drawImage(imageSource, 0, 0, canvas.width, canvas.height);
+        this.drawPicture(context, canvas, imageSource);
         this.startFrameEncoding(canvas, frameNumber);
       }
     } catch (exc) {
@@ -813,6 +817,56 @@ abstract class RecorderCapture extends RecorderMedia {
     }
 
     return true;
+  }
+
+  /*
+   * Draws the camera picture into the take's frame without distorting it 📐
+   *
+   * The canvas keeps its size for the whole take, as the server expects every frame at the
+   * same size. Turning a phone swaps the camera's width and height, and drawing that into
+   * the old frame squeezed the signing. Now it fits inside, with black bars.
+   */
+  private drawPicture(
+    context: CanvasRenderingContext2D,
+    canvas: HTMLCanvasElement,
+    video: HTMLVideoElement,
+  ) {
+    const { videoWidth, videoHeight } = video;
+
+    // Before the camera reports its size, there's nothing to fit. Fill the frame as before.
+    if (!videoWidth || !videoHeight) {
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      return;
+    }
+
+    this.logPictureSizeChange(videoWidth, videoHeight, canvas);
+
+    const rect = getFrameDrawRect({ width: videoWidth, height: videoHeight }, canvas);
+
+    // The canvas still holds the previous frame where the bars go, so paint them first.
+    if (rect.width < canvas.width || rect.height < canvas.height) {
+      context.fillStyle = "black";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    context.drawImage(video, rect.x, rect.y, rect.width, rect.height);
+  }
+
+  // Lands in error reports, so a video with bars can be traced back to a turn mid-take.
+  private logPictureSizeChange(
+    videoWidth: number,
+    videoHeight: number,
+    canvas: HTMLCanvasElement,
+  ) {
+    const pictureSize = `${videoWidth}×${videoHeight}`;
+
+    if (this.pictureSize !== undefined && this.pictureSize !== pictureSize) {
+      this.options.logger.debug(
+        `Recorder: the camera picture changed from ${this.pictureSize} to ${pictureSize} mid-take, fitting it into the ${canvas.width}×${canvas.height} frame`,
+      );
+    }
+
+    this.pictureSize = pictureSize;
   }
 
   private createLoop() {
@@ -925,6 +979,8 @@ abstract class RecorderCapture extends RecorderMedia {
     if (!this.recordingActive) {
       this.recordingElapsedTimeMs = 0;
       this.recordingStartedAtMs = performance.now();
+      // A new take compares picture sizes afresh, see logPictureSizeChange().
+      this.pictureSize = undefined;
     }
     this.recordingActive = true;
     this.recordingTransportFailed = false;

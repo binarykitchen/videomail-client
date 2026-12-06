@@ -120,12 +120,12 @@ describe("ScreenWakeLock", () => {
   it("logs a refusal instead of failing the take", async () => {
     stubWakeLockRequest(() => Promise.reject(new Error("Permission was denied")));
     const { logger, screenWakeLock } = createScreenWakeLock();
-    const debug = vi.spyOn(logger, "debug").mockImplementation(() => undefined);
+    const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
 
     screenWakeLock.keep();
     await settle();
 
-    expect(debug).toHaveBeenCalledWith(
+    expect(error).toHaveBeenCalledWith(
       expect.stringContaining("refused to keep the screen awake"),
     );
   });

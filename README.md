@@ -94,6 +94,8 @@ Host styles should not replace their height with `auto` or impose a separate rep
 
 Camera constraints use these dimensions as ideals. Captured frames use the camera's actual dimensions, capped proportionally to the configured width and height. Without either, frames stay within 640 pixels wide, the width browsers pick by default. The page layout and the preview's size on screen never change what gets captured, so a wide form doesn't upload bigger frames. 📏
 
+Frames keep the size they got when the take started. If the camera picture changes shape mid-take, for example on a phone that gets turned, it fits inside with black bars instead of getting squeezed.
+
 The examples in [src/stories](https://github.com/binarykitchen/videomail-client/tree/master/src/stories) show common configurations.
 
 ## Audio

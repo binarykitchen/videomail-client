@@ -619,6 +619,25 @@ describe("Recorder", () => {
     expect(internals.draw(0, 0)).toBe(false);
   });
 
+  // Turning a phone swaps the camera's width and height in the middle of a take.
+  it("fits a turned camera picture into the take's frame instead of squeezing it", () => {
+    const fixture = recordFrames(224, 300);
+    const { context, userMedia } = fixture;
+    const { internals } = prepareFrameCapture(fixture);
+    const turnedVideo = document.createElement("video");
+    Object.defineProperties(turnedVideo, {
+      videoWidth: { value: 640 },
+      videoHeight: { value: 480 },
+    });
+    vi.spyOn(userMedia, "getRawVisuals").mockReturnValue(turnedVideo);
+    // Black bars need fillRect(), which the minimal test context lacks.
+    Object.assign(context, { fillRect: vi.fn() });
+
+    internals.draw(0, 0);
+
+    expect(context.drawImage).toHaveBeenCalledWith(turnedVideo, 0, 66, 224, 168);
+  });
+
   describe("timing image encodes", () => {
     // At the default 15 fps, half a frame interval is 33 ms.
     const SLOW_ENCODE_MS = 40;
