@@ -236,6 +236,8 @@ class Buttons extends Despot {
 
   private onUserMediaReady(params: VideomailUserMediaReadyParams) {
     if (params.switchingFacingMode) {
+      // The other camera is ready, so Record works again, see SWITCH_FACING_MODE.
+      this.updateControls({ recordReady: true, audioReady: true });
       return;
     }
 
@@ -371,6 +373,8 @@ class Buttons extends Despot {
     this.on("ENABLING_AUDIO", lockRecordAndAudio);
     this.on("DISABLING_AUDIO", lockRecordAndAudio);
     this.on("DISCONNECTED", lockRecordAndAudio);
+    // The old camera is gone until the other one is ready, so there's nothing to record.
+    this.on("SWITCH_FACING_MODE", lockRecordAndAudio);
     this.on("ERROR", ({ err, recoverable }) => {
       if (recoverable) {
         this.updateControls({ previewLocked: false });

@@ -1,6 +1,7 @@
 import type { ConnectionPhase } from "../../../api/websockets/RecorderStreamWriter";
 import FakeWebSocket from "../../../api/websockets/stream/__tests__/FakeWebSocket";
 import type { VideomailCommand } from "../../../types/command";
+import Browser from "../../../util/browser/Browser";
 import mergeWithDefaultOptions from "../../../util/options/mergeWithDefaultOptions";
 import type Visuals from "../../visuals";
 import Recorder from "../recorder";
@@ -14,7 +15,9 @@ interface RecorderInternals {
   readonly connected: boolean;
   readonly connecting: boolean;
   blocking: boolean;
-  emit: (event: "SUBMITTING" | "BLOCKING" | "INVISIBLE" | "VISIBLE") => void;
+  emit: (
+    event: "SUBMITTING" | "BLOCKING" | "INVISIBLE" | "VISIBLE" | "SWITCH_FACING_MODE",
+  ) => void;
   key?: string;
   stream?: {
     destroyed: boolean;
@@ -1379,6 +1382,47 @@ describe("Recorder", () => {
     internals.onUserMediaReady();
 
     expect(recorder.getRawVisualUserMedia()?.style.transform).toBe("");
+  });
+
+  describe("switching cameras", () => {
+    // Phones get the camera switch; jsdom passes as a desktop.
+    function createSwitchFixture() {
+      vi.spyOn(Browser.prototype, "isMobile").mockReturnValue(true);
+      const { recorder } = createFixture();
+      buildWithoutConnecting(recorder);
+      const internals = recorder as unknown as RecorderInternals;
+      const { userMedia } = internals;
+      if (!userMedia) {
+        throw new Error("Expected user media after building");
+      }
+      const steps: string[] = [];
+      vi.spyOn(userMedia, "releaseCamera").mockImplementation(() => {
+        steps.push("released");
+      });
+      vi.spyOn(internals, "loadGenuineUserMedia").mockImplementation(() => {
+        steps.push("requested");
+      });
+
+      return { internals, recorder, steps };
+    }
+
+    // iOS runs one camera capture at a time, just like recovery takes into account.
+    it("frees the current camera before asking for the other one", () => {
+      const { internals, steps } = createSwitchFixture();
+
+      internals.emit("SWITCH_FACING_MODE");
+
+      expect(steps).toEqual(["released", "requested"]);
+    });
+
+    it("refuses to switch in the middle of a take", () => {
+      const { internals, recorder, steps } = createSwitchFixture();
+      vi.spyOn(recorder, "isRecording").mockReturnValue(true);
+
+      internals.emit("SWITCH_FACING_MODE");
+
+      expect(steps).toEqual([]);
+    });
   });
 
   it("returns a bounding-box recorder height", () => {

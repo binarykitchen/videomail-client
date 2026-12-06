@@ -181,6 +181,26 @@ describe("Buttons", () => {
     expect(record).toHaveBeenCalledOnce();
   });
 
+  // The old camera is released before the other one is ready, so there's nothing to record.
+  it("locks Record while the camera switches", () => {
+    const { buttons, element } = createFixture();
+    buttons.build();
+    emit(buttons, "USER_MEDIA_READY", {
+      recordWhenReady: false,
+      switchingFacingMode: false,
+    });
+    const record = element.querySelector<HTMLButtonElement>(".record");
+
+    emit(buttons, "SWITCH_FACING_MODE");
+    const whileSwitching = record?.disabled;
+    emit(buttons, "USER_MEDIA_READY", { switchingFacingMode: "environment" });
+
+    expect({ whileSwitching, afterSwitching: record?.disabled }).toEqual({
+      whileSwitching: true,
+      afterSwitching: false,
+    });
+  });
+
   it("shows an enabled record-again button for preview", () => {
     const { buttons, element } = createFixture();
     buttons.build();

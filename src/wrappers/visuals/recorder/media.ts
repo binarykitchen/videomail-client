@@ -546,7 +546,7 @@ abstract class RecorderMedia extends RecorderConnection {
   }
 
   protected switchFacingMode() {
-    if (this.cameraRecovery || !getBrowser(this.options).isMobile()) {
+    if (!this.canSwitchFacingMode()) {
       return;
     }
 
@@ -560,7 +560,20 @@ abstract class RecorderMedia extends RecorderConnection {
       );
     }
 
+    // Free the current camera first, as recovery does: iOS runs one capture at a time.
+    this.userMedia?.releaseCamera();
+
     this.loadGenuineUserMedia({ switchingFacingMode: this.facingMode });
+  }
+
+  /*
+   * Mobile only, and never in the middle of a take: a new stream there froze frames and
+   * left a gap in the audio. A paused take may switch, though.
+   */
+  private canSwitchFacingMode() {
+    return (
+      !this.cameraRecovery && !this.isRecording() && getBrowser(this.options).isMobile()
+    );
   }
 
   public hide() {

@@ -164,6 +164,20 @@ class UserMedia extends Despot {
     this.stopCanvasPreview = undefined;
   }
 
+  /*
+   * Lets go of the camera, but keeps the audio pipeline and the take's state 🔄
+   *
+   * iOS runs one camera capture at a time, so switching cameras frees the current one
+   * before asking for the other, as recovery does. init() then attaches the new stream
+   * and reuses the audio recorder, so a paused take keeps its sample rate.
+   */
+  public releaseCamera() {
+    this.hideCanvasPreview();
+    this.stopWatchingPlayback?.();
+    this.stopWatchingPlayback = undefined;
+    stopMediaStream(this.currentVisualStream);
+  }
+
   public async restorePlayback() {
     const video = this.rawVisualUserMedia;
     if (!video) {

@@ -75,28 +75,46 @@ class RecorderInsides extends Despot {
   private initEvents() {
     this.options.logger.debug("RecorderInsides: initEvents()");
 
-    this.on("USER_MEDIA_READY", () => {
-      this.facingMode?.show();
+    this.on("USER_MEDIA_READY", ({ recordWhenReady }) => {
+      // A lazy camera starts its take straight away, so its switch stays hidden.
+      if (!recordWhenReady) {
+        this.facingMode?.show();
+      }
     });
 
     this.on("CAMERA_RECOVERING", () => {
       this.facingMode?.hide();
     });
 
+    // Switching cameras mid-take froze frames and left a gap in the audio.
+    this.on("COUNTDOWN", () => {
+      this.facingMode?.hide();
+    });
+
+    // Hidden until the other camera is ready, so taps can't pile up requests.
+    this.on("SWITCH_FACING_MODE", () => {
+      this.facingMode?.hide();
+    });
+
     this.on("RECORDING", () => {
+      this.facingMode?.hide();
       this.startRecording();
     });
 
     this.on("RESUMING", () => {
+      this.facingMode?.hide();
       this.hidePause();
       this.resumeRecording();
     });
 
     this.on("STOPPING", () => {
+      this.facingMode?.hide();
       this.stopRecording();
     });
 
+    // A paused take may switch cameras, e.g. to film something on the other side.
     this.on("PAUSED", () => {
+      this.facingMode?.show();
       this.pauseRecording();
     });
 

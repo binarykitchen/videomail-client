@@ -84,7 +84,7 @@ With both `video.width` and `video.height` set and `video.stretch` disabled, the
 
 On desktop, `width: 400` and `height: 300` reserve a 400×300 frame; smaller screens scale it proportionally. Both video elements fill that frame's height, with the whole picture fitted inside rather than cropped.
 
-On mobile, set `video.facingModeButton` to `true` to show the two-arrow camera-switch button once the camera is ready.
+On mobile, set `video.facingModeButton` to `true` to show the two-arrow camera-switch button once the camera is ready. It hides during the countdown and while recording, as a new camera mid-take would freeze frames. Paused takes can switch.
 
 **Record again** keeps the frame visible and releases the previous replay before opening the camera for the next take.
 

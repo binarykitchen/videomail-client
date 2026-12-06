@@ -1,3 +1,4 @@
+import Browser from "../../../../util/browser/Browser";
 import mergeWithDefaultOptions from "../../../../util/options/mergeWithDefaultOptions";
 import type Visuals from "../../../visuals";
 import RecorderInsides from "../recorderInsides";
@@ -32,6 +33,7 @@ describe("RecorderInsides", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it("builds the configured recorder overlays", () => {
@@ -99,5 +101,42 @@ describe("RecorderInsides", () => {
     recorderInsides.unload();
 
     expect(recorderInsides.isCountingDown()).toBe(false);
+  });
+
+  // Switching mid-take froze frames and left a gap in the audio.
+  it("offers the camera switch only outside a running take", () => {
+    // Phones get the camera switch; jsdom passes as a desktop.
+    vi.spyOn(Browser.prototype, "isMobile").mockReturnValue(true);
+    const element = document.createElement("div");
+    const visuals = {
+      appendChild: (child: HTMLElement) => element.appendChild(child),
+      getElement: () => element,
+      stop: vi.fn(),
+    } as unknown as Visuals;
+    const recorderInsides = new RecorderInsides(
+      visuals,
+      mergeWithDefaultOptions({ enablePause: true, video: { facingModeButton: true } }),
+    );
+    recorderInsides.build();
+    const events = recorderInsides as unknown as {
+      emit: (
+        eventName: "USER_MEDIA_READY" | "RECORDING" | "PAUSED",
+        params?: object,
+      ) => void;
+    };
+    const getDisplay = () =>
+      element.querySelector<HTMLElement>(".facingMode")?.style.display;
+
+    events.emit("USER_MEDIA_READY", {});
+    const ready = getDisplay();
+    events.emit("RECORDING");
+    const recording = getDisplay();
+    events.emit("PAUSED");
+
+    expect({ ready, recording, paused: getDisplay() }).toEqual({
+      ready: "",
+      recording: "none",
+      paused: "",
+    });
   });
 });
