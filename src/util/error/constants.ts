@@ -4,17 +4,8 @@ import VideomailError from "./VideomailError";
 const BROWSER_PROBLEM = [VideomailError.BROWSER_PROBLEM];
 export const WEBCAM_PROBLEM = [VideomailError.WEBCAM_PROBLEM];
 
-// Browsers use different names for the next three problems, so they share their words.
-const PERMISSION_DENIED: KnownProblem = {
-  message: "Permission denied",
-  // Notices render as plain text; "\n" becomes a line break (white-space: pre-line).
-  explanation:
-    "We cannot access your webcam.\n" +
-    "Please allow camera access in your browser settings. " +
-    "Also check that no other app is using your webcam.",
-  classList: WEBCAM_PROBLEM,
-};
-
+// Browsers use different names for the next two problems, so they share their words.
+// A denied permission depends on where we run, see describePermissionDenied().
 const WEBCAM_UNAVAILABLE: KnownProblem = {
   message: "Webcam is unavailable",
   explanation: "Another window may be using it. Close it and try again.",
@@ -55,9 +46,6 @@ export const KNOWN_PROBLEMS = new Map(
         "Please allow access when it appears again.",
       classList: WEBCAM_PROBLEM,
     },
-    [VideomailError.NOT_ALLOWED_ERROR]: PERMISSION_DENIED,
-    [VideomailError.PERMISSION_DENIED]: PERMISSION_DENIED,
-    PermissionDeniedError: PERMISSION_DENIED,
     HARDWARE_UNAVAILABLE: WEBCAM_UNAVAILABLE,
     // That's for Firefox
     AbortError: WEBCAM_UNAVAILABLE,

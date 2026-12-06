@@ -137,6 +137,62 @@ describe("Browser class", () => {
     );
   });
 
+  describe("inside an app", () => {
+    const IPHONE = "iPhone; CPU iPhone OS 18_7 like Mac OS X";
+
+    it.each([
+      {
+        name: "Safari on iPhone",
+        userAgent: `Mozilla/5.0 (${IPHONE}) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Mobile/15E148 Safari/604.1`,
+        inApp: false,
+      },
+      {
+        name: "Chrome on iPhone",
+        userAgent: `Mozilla/5.0 (${IPHONE}) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/142.0.0.0 Mobile/15E148 Safari/604.1`,
+        inApp: false,
+      },
+      {
+        // Like Videomail's own Capacitor app
+        name: "an iOS app",
+        userAgent: `Mozilla/5.0 (${IPHONE}) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148`,
+        inApp: true,
+      },
+      {
+        name: "Instagram's in-app browser",
+        userAgent: `Mozilla/5.0 (${IPHONE}) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 410.0.0.32.71 (iPhone16,2; iOS 18_7; en_NZ)`,
+        inApp: true,
+      },
+      {
+        name: "an iPad app with a Mac user agent",
+        userAgent:
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+        inApp: true,
+      },
+      {
+        name: "desktop Safari",
+        userAgent:
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Safari/605.1.15",
+        inApp: false,
+      },
+      {
+        name: "an Android app",
+        userAgent:
+          "Mozilla/5.0 (Linux; Android 15; Pixel 9 Build/AP3A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/141.0.0.0 Mobile Safari/537.36",
+        inApp: true,
+      },
+      {
+        name: "Chrome on Android",
+        userAgent:
+          "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36",
+        inApp: false,
+      },
+    ])("tells whether $name runs inside an app", ({ userAgent, inApp }) => {
+      const options = mergeWithDefaultOptions({ fakeUaString: userAgent });
+
+      expect(new Browser(options).isAppWebView()).toBe(inApp);
+    });
+  });
+
   describe("useful data for videos and error reports", () => {
     const ANDROID_CHROME =
       "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";

@@ -19,6 +19,16 @@ function hasWebKit27Features() {
   return CSS.supports("width", "stretch");
 }
 
+/*
+ * Every browser on Apple devices, Chrome and Firefox included, ends its user agent with
+ * Safari's "Safari/…" token. App web views, like our Capacitor app or Instagram's in-app
+ * browser, keep WebKit's default user agent, which has none.
+ */
+const SAFARI_TOKEN_PATTERN = /\bSafari\//u;
+
+// Android's WebView marks itself with "wv" in the platform part, e.g. "(Linux; Android 15; wv)".
+const ANDROID_WEB_VIEW_PATTERN = /;\s*wv\)/u;
+
 class Browser {
   private readonly ua: string;
   private readonly result: Bowser.Parser.ParsedResult;
@@ -90,6 +100,22 @@ class Browser {
   // TODO What if there are any other mobile OS out there?
   public isMobile() {
     return this.isIOS() || this.isAndroid();
+  }
+
+  /*
+   * Inside an app rather than a browser 📱 There's no browser to configure there: camera
+   * access gets switched on per app, in the device's settings.
+   */
+  public isAppWebView() {
+    if (this.result.engine.name === "WebKit") {
+      return !SAFARI_TOKEN_PATTERN.test(this.ua);
+    }
+
+    if (this.isAndroid()) {
+      return ANDROID_WEB_VIEW_PATTERN.test(this.ua);
+    }
+
+    return false;
   }
 
   public getVideoType(video: HTMLVideoElement) {
