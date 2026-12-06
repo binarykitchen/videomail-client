@@ -14,7 +14,7 @@ interface RecorderInternals {
   readonly connected: boolean;
   readonly connecting: boolean;
   blocking: boolean;
-  emit: (event: "SUBMITTING" | "BLOCKING" | "INVISIBLE") => void;
+  emit: (event: "SUBMITTING" | "BLOCKING" | "INVISIBLE" | "VISIBLE") => void;
   key?: string;
   stream?: {
     destroyed: boolean;
@@ -2181,6 +2181,47 @@ describe("Recorder", () => {
       failed: true,
       reconnecting: false,
     });
+  });
+
+  // iOS suspends hidden pages, and their socket often closes as soon as they run again.
+  it.each([
+    {
+      when: "while the page is still away",
+      events: ["INVISIBLE"] as const,
+      closedAfterMs: 0,
+      hint: "stay on this screen",
+    },
+    {
+      when: "right after the page came back",
+      events: ["INVISIBLE", "VISIBLE"] as const,
+      closedAfterMs: 1000,
+      hint: "stay on this screen",
+    },
+    {
+      when: "long after the page came back",
+      events: ["INVISIBLE", "VISIBLE"] as const,
+      closedAfterMs: 60_000,
+      hint: "Please start a new recording",
+    },
+  ])("explains a take lost $when", ({ events, closedAfterMs, hint }) => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(0);
+    const { options, recorder } = createFixture();
+    buildWithoutConnecting(recorder);
+    const internals = recorder as unknown as RecorderInternals;
+    options.reportErrors = false;
+    internals.mediaTransmissionStarted = true;
+    let explanation: string | undefined;
+    recorder.on("ERROR", ({ err }) => {
+      explanation = err?.explanation;
+    });
+    for (const eventName of events) {
+      internals.emit(eventName);
+    }
+    clock.mockReturnValue(closedAfterMs);
+
+    internals.handleStreamClose("wss://videomail.io/ws");
+
+    expect(explanation).toContain(hint);
   });
 
   it("fails a take with the server's own reason, not with a later Recording interrupted", () => {

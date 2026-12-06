@@ -224,10 +224,13 @@ class Recorder extends RecorderCapture {
     });
 
     this.on("INVISIBLE", () => {
+      // A take in the background may lose its socket, see noteVisibility().
+      this.noteVisibility(true);
       this.loopWithTimeouts();
     });
 
     this.on("VISIBLE", () => {
+      this.noteVisibility(false);
       this.restoreAnimationFrameObject();
     });
 

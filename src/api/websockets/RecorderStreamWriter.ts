@@ -12,6 +12,12 @@ import type SocketStream from "./stream/SocketStream";
 
 export const PIPE_SYMBOL = "°º¤ø,¸¸,ø¤º°`°º¤ø,¸,ø¤°º¤ø,¸¸,ø¤º°`°º¤ø,¸ ";
 
+/*
+ * A socket that iOS closed in the background reports it as soon as the page runs again,
+ * so a close within this window after returning was most likely caused by the trip away.
+ */
+const BACKGROUND_CLOSE_WINDOW_MS = 5000;
+
 export interface WriteStreamParams {
   frameNumber?: number;
   onFlushedCallback?: (params: WriteStreamParams) => void;
@@ -64,6 +70,15 @@ abstract class RecorderStreamWriter extends Despot {
   // The wish to reconnect, which outlives single attempts, so it isn't part of the phase.
   protected reconnecting = false;
 
+  // When the page went to the background during the current take. Unset while visible.
+  private backgroundStartedAtMs: number | undefined;
+
+  // When the page last came back from such a trip, see wasLostToBackground().
+  private foregroundReturnedAtMs: number | undefined;
+
+  // How long the page spent in the background during the current take, all trips added up.
+  private backgroundMs = 0;
+
   protected abstract isUserMediaPaused(): boolean;
   protected abstract isCaptureLoopRunning(): boolean;
   protected abstract stopCaptureLoop(): void;
@@ -78,6 +93,58 @@ abstract class RecorderStreamWriter extends Despot {
   // Derived from the phase, so connecting and connected can never both be true.
   protected get connecting() {
     return this.connectionPhase === "connecting";
+  }
+
+  /*
+   * Notes trips to the background while a take is in progress 📵
+   *
+   * iOS suspends hidden pages soon after, and their socket often doesn't survive that.
+   * A take lost this way then gets an explanation people can act on, and error reports
+   * tell how long the page was away.
+   */
+  protected noteVisibility(hidden: boolean) {
+    const nowMs = Date.now();
+
+    if (hidden) {
+      if (this.recordingActive || this.mediaTransmissionStarted) {
+        this.backgroundStartedAtMs ??= nowMs;
+      }
+
+      return;
+    }
+
+    if (this.backgroundStartedAtMs !== undefined) {
+      this.backgroundMs += nowMs - this.backgroundStartedAtMs;
+      this.backgroundStartedAtMs = undefined;
+      this.foregroundReturnedAtMs = nowMs;
+    }
+  }
+
+  // Each take keeps its own record of trips to the background.
+  protected resetBackgroundTime() {
+    this.backgroundStartedAtMs = this.foregroundReturnedAtMs = undefined;
+    this.backgroundMs = 0;
+  }
+
+  private getBackgroundMs() {
+    const currentTripMs =
+      this.backgroundStartedAtMs === undefined
+        ? 0
+        : Date.now() - this.backgroundStartedAtMs;
+
+    return this.backgroundMs + currentTripMs;
+  }
+
+  // Still away, or the close came right after returning: then the trip cost the socket.
+  private wasLostToBackground() {
+    if (this.backgroundStartedAtMs !== undefined) {
+      return true;
+    }
+
+    return (
+      this.foregroundReturnedAtMs !== undefined &&
+      Date.now() - this.foregroundReturnedAtMs <= BACKGROUND_CLOSE_WINDOW_MS
+    );
   }
 
   protected get connected() {
@@ -334,10 +401,17 @@ abstract class RecorderStreamWriter extends Despot {
       0,
       this.samplesCount - this.confirmedSampleNumber,
     );
+    const lostToBackground = this.wasLostToBackground();
+    /*
+     * People can't fix a dropped connection, but they can stay on screen next time.
+     * Leaving the app or locking the phone is the most common way to lose a take on iOS.
+     */
+    const explanation = lostToBackground
+      ? "The connection to the server closed while you were away, for example in another app or with the screen locked. This recording can't be resumed. Please record it again and stay on this screen until it's sent."
+      : "The server connection closed before this recording completed. It cannot be safely resumed, so it has been stopped. Please start a new recording.";
     const err = createError({
       message: "Recording interrupted",
-      explanation:
-        "The server connection closed before this recording completed. It cannot be safely resumed, so it has been stopped. Please start a new recording.",
+      explanation,
       options: this.options,
       cause: {
         transportPhase: "recording",
@@ -351,6 +425,9 @@ abstract class RecorderStreamWriter extends Despot {
         unconfirmedSamples,
         // Holds the close code and reason, e.g. 1006 when the network dropped.
         socket: this.getSocketDiagnostics(),
+        // Shows how often trips away cost a take, before building resumable takes.
+        lostToBackground,
+        backgroundMs: this.getBackgroundMs(),
       },
     });
 

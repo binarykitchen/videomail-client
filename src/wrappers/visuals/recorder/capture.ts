@@ -984,6 +984,8 @@ abstract class RecorderCapture extends RecorderMedia {
       this.recordingStartedAtMs = performance.now();
       // A new take compares picture sizes afresh, see logPictureSizeChange().
       this.pictureSize = undefined;
+      // Trips to the background during an earlier take don't explain this one's failures.
+      this.resetBackgroundTime();
     }
     this.recordingActive = true;
     this.recordingTransportFailed = false;

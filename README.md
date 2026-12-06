@@ -166,6 +166,8 @@ Videomail errors extend the native `Error` class with details for troubleshootin
 
 A take that has started streaming can't be resumed, so any connection problem stops it. When the Videomail server rejects a take, the `ERROR` explains the server's own reason. When the connection drops instead, the error says "Recording interrupted", and its `cause.socket` holds the close code and reason for troubleshooting 🔌
 
+If the connection dropped while people were away, for example in another app or with the screen locked, the explanation asks them to stay on screen next time. Then `cause.lostToBackground` is `true`, and `cause.backgroundMs` tells how long the page was in the background during that take.
+
 ### videomailClient.show()
 
 Shows the recording form and returns its container element.
@@ -227,7 +229,7 @@ Background and offscreen previews are not treated as frozen. Camera initialisati
 
 From the countdown until the preview arrives, pauses included, the client asks the browser to keep the screen awake with the [Screen Wake Lock API](https://developer.mozilla.org/docs/Web/API/Screen_Wake_Lock_API). Signers keep their hands busy, and a phone that locks itself would pause the take. Browsers only grant the first lock to a tap, such as Record, and iOS supports it from 18.4. Native apps on older iOS can keep the screen on themselves between `COUNTDOWN` and `PREVIEW`. 🔆
 
-Recovery cannot reconnect a lost recording WebSocket or keep a take after the app process ends. Test the camera and microphone on physical devices, too.
+Recovery cannot reconnect a lost recording WebSocket or keep a take after the app process ends. iOS suspends apps soon after they go to the background, and their socket often closes with it, which loses the take. Remind people to stay in your app until their videomail is sent, for example with `text.pausedHint`. Test the camera and microphone on physical devices, too.
 
 ### videomailClient.replay(videomail[, replayParentElementId])
 
