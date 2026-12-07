@@ -29,6 +29,16 @@ function createFixture(withFrameCallbacks = true) {
   });
 
   const stalled = vi.fn();
+  const stable = vi.fn();
+  const hasLiveVideoTrack = vi.fn(() => true);
+
+  function watch() {
+    return watchCameraPlayback(video, {
+      hasLiveVideoTrack,
+      onStable: stable,
+      onStalled: stalled,
+    });
+  }
 
   function presentFrame() {
     for (const [handle, callback] of callbacks) {
@@ -44,7 +54,16 @@ function createFixture(withFrameCallbacks = true) {
     }
   }
 
-  return { video, request, cancel, stalled, presentFrame };
+  return {
+    video,
+    request,
+    cancel,
+    stalled,
+    stable,
+    hasLiveVideoTrack,
+    presentFrame,
+    watch,
+  };
 }
 
 describe("watchCameraPlayback", () => {
@@ -61,8 +80,8 @@ describe("watchCameraPlayback", () => {
   });
 
   it("allows a stall shorter than three seconds", () => {
-    const { video, stalled } = createFixture();
-    watchCameraPlayback(video, stalled);
+    const { watch, stalled } = createFixture();
+    watch();
 
     vi.advanceTimersByTime(2999);
 
@@ -70,8 +89,8 @@ describe("watchCameraPlayback", () => {
   });
 
   it("reports a three-second frame stall exactly once", () => {
-    const { video, stalled } = createFixture();
-    watchCameraPlayback(video, stalled);
+    const { watch, stalled } = createFixture();
+    watch();
 
     vi.advanceTimersByTime(10_000);
 
@@ -79,8 +98,8 @@ describe("watchCameraPlayback", () => {
   });
 
   it("keeps a camera healthy while new frames arrive", () => {
-    const { video, stalled, presentFrame } = createFixture();
-    watchCameraPlayback(video, stalled);
+    const { watch, stalled, presentFrame } = createFixture();
+    watch();
 
     for (let second = 0; second < 10; second++) {
       presentFrame();
@@ -91,8 +110,8 @@ describe("watchCameraPlayback", () => {
   });
 
   it("does not mistake an advancing media clock for new frames", () => {
-    const { video, stalled } = createFixture();
-    watchCameraPlayback(video, stalled);
+    const { video, watch, stalled } = createFixture();
+    watch();
 
     for (let second = 1; second <= 3; second++) {
       video.currentTime = second;
@@ -102,9 +121,45 @@ describe("watchCameraPlayback", () => {
     expect(stalled).toHaveBeenCalledExactlyOnceWith();
   });
 
+  it("reports stable playback only after three consecutive checks with frames", () => {
+    const { watch, stable, presentFrame } = createFixture();
+    watch();
+
+    presentFrame();
+    vi.advanceTimersByTime(2000);
+    for (let second = 0; second < 2; second++) {
+      presentFrame();
+      vi.advanceTimersByTime(1000);
+    }
+    const beforeThirdCheck = stable.mock.calls.length;
+    presentFrame();
+    vi.advanceTimersByTime(1000);
+
+    expect([beforeThirdCheck, stable.mock.calls.length]).toEqual([0, 1]);
+  });
+
+  it("reports a stall when a muted track still presents frames", () => {
+    const { watch, stalled, stable, hasLiveVideoTrack, presentFrame } = createFixture();
+    hasLiveVideoTrack.mockReturnValue(false);
+    watch();
+
+    for (let second = 0; second < 3; second++) {
+      presentFrame();
+      vi.advanceTimersByTime(1000);
+    }
+
+    expect({
+      stalls: stalled.mock.calls.length,
+      stable: stable.mock.calls.length,
+    }).toEqual({
+      stalls: 1,
+      stable: 0,
+    });
+  });
+
   it("samples at most one frame callback per check", () => {
-    const { video, stalled, presentFrame, request } = createFixture();
-    watchCameraPlayback(video, stalled);
+    const { watch, presentFrame, request } = createFixture();
+    watch();
     presentFrame();
 
     vi.advanceTimersByTime(999);
@@ -113,8 +168,8 @@ describe("watchCameraPlayback", () => {
   });
 
   it("uses the media clock when frame callbacks are unavailable", () => {
-    const { video, stalled } = createFixture(false);
-    watchCameraPlayback(video, stalled);
+    const { video, watch, stalled } = createFixture(false);
+    watch();
 
     for (let second = 1; second <= 10; second++) {
       video.currentTime = second;
@@ -125,8 +180,8 @@ describe("watchCameraPlayback", () => {
   });
 
   it("also detects a stopped media clock without frame callbacks", () => {
-    const { video, stalled } = createFixture(false);
-    watchCameraPlayback(video, stalled);
+    const { watch, stalled } = createFixture(false);
+    watch();
 
     vi.advanceTimersByTime(3000);
 
@@ -134,9 +189,9 @@ describe("watchCameraPlayback", () => {
   });
 
   it("does not recover while the document is backgrounded", () => {
-    const { video, stalled } = createFixture();
+    const { watch, stalled } = createFixture();
     vi.spyOn(document, "hidden", "get").mockReturnValue(true);
-    watchCameraPlayback(video, stalled);
+    watch();
 
     vi.advanceTimersByTime(10_000);
 
@@ -144,9 +199,9 @@ describe("watchCameraPlayback", () => {
   });
 
   it("gives playback a fresh deadline after foregrounding", () => {
-    const { video, stalled } = createFixture();
+    const { watch, stalled } = createFixture();
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
-    watchCameraPlayback(video, stalled);
+    watch();
     vi.advanceTimersByTime(10_000);
 
     hidden.mockReturnValue(false);
@@ -156,9 +211,9 @@ describe("watchCameraPlayback", () => {
   });
 
   it("allows recovery time when iOS resumes suspended JavaScript timers", () => {
-    const { video, stalled } = createFixture();
+    const { watch, stalled } = createFixture();
     const now = vi.spyOn(performance, "now").mockReturnValue(0);
-    watchCameraPlayback(video, stalled);
+    watch();
 
     now.mockReturnValue(60_000);
     vi.advanceTimersByTime(1000);
@@ -169,7 +224,7 @@ describe("watchCameraPlayback", () => {
   it.each(["offscreen", "hidden", "detached", "no stream"])(
     "does not restart a preview that is %s",
     (state) => {
-      const { video, stalled } = createFixture();
+      const { video, watch, stalled } = createFixture();
       if (state === "offscreen") {
         vi.spyOn(video, "getBoundingClientRect").mockReturnValue(
           new DOMRect(0, window.innerHeight + 1, 320, 240),
@@ -184,7 +239,7 @@ describe("watchCameraPlayback", () => {
       if (state === "no stream") {
         video.srcObject = null;
       }
-      watchCameraPlayback(video, stalled);
+      watch();
 
       vi.advanceTimersByTime(10_000);
 
@@ -193,8 +248,8 @@ describe("watchCameraPlayback", () => {
   );
 
   it("stops timers and pending frame callbacks when disposed", () => {
-    const { video, stalled, cancel } = createFixture();
-    const stop = watchCameraPlayback(video, stalled);
+    const { watch, stalled, cancel } = createFixture();
+    const stop = watch();
 
     stop();
     vi.advanceTimersByTime(10_000);

@@ -3,12 +3,21 @@ import isPreviewVisible from "./isPreviewVisible";
 
 const CHECK_INTERVAL_MS = 1000;
 const STALL_TIMEOUT_MS = 3000;
+const STABLE_PLAYBACK_CHECKS = 3;
 
-function watchCameraPlayback(video: HTMLVideoElement, onStalled: () => void) {
+interface PlaybackWatch {
+  hasLiveVideoTrack: () => boolean;
+  onStable: () => void;
+  onStalled: () => void;
+}
+
+function watchCameraPlayback(video: HTMLVideoElement, watch: PlaybackWatch) {
   let lastProgressAt = performance.now();
   let lastCheckAt = lastProgressAt;
   let lastMediaTime = video.currentTime;
   let frameRequest: number | undefined;
+  let framePresentedAt: number | undefined;
+  let stableChecks = 0;
 
   const canWatchFrames = canUseVideoFrameCallbacks(video);
 
@@ -17,7 +26,7 @@ function watchCameraPlayback(video: HTMLVideoElement, onStalled: () => void) {
       // Sample actual frames once per check, rather than adding work to every frame.
       frameRequest = video.requestVideoFrameCallback(() => {
         frameRequest = undefined;
-        lastProgressAt = performance.now();
+        framePresentedAt = performance.now();
       });
     }
   }
@@ -41,18 +50,34 @@ function watchCameraPlayback(video: HTMLVideoElement, onStalled: () => void) {
       // iOS can suspend JavaScript too, leaving no background timer ticks to observe.
       lastProgressAt = now;
       lastMediaTime = mediaTime;
+      framePresentedAt = undefined;
+      stableChecks = 0;
       return;
     }
 
-    if (!canWatchFrames && mediaTime !== lastMediaTime) {
-      lastProgressAt = now;
+    const progressAt = canWatchFrames
+      ? framePresentedAt
+      : mediaTime !== lastMediaTime
+        ? now
+        : undefined;
+
+    // A muted track can still advance the clock or deliver black frames.
+    if (progressAt !== undefined && watch.hasLiveVideoTrack()) {
+      lastProgressAt = progressAt;
+      stableChecks++;
+      if (stableChecks === STABLE_PLAYBACK_CHECKS) {
+        watch.onStable();
+      }
+    } else {
+      stableChecks = 0;
     }
 
+    framePresentedAt = undefined;
     lastMediaTime = mediaTime;
 
     if (now - lastProgressAt >= STALL_TIMEOUT_MS) {
       stop();
-      onStalled();
+      watch.onStalled();
       return;
     }
 

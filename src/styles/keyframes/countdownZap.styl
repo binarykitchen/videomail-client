@@ -1,0 +1,24 @@
+// The last number squashes into a glowing line, then a dot, like an old TV switching off.
+@keyframes countdownZap
+    0%
+        opacity 1
+        transform scale(1, 1)
+        filter brightness(1) blur(0)
+
+    20%
+        transform scale(1.2, 1.2)
+        filter brightness(2.2) blur(0)
+
+    50%
+        transform scale(3.5, .04)
+        filter brightness(3) blur(1px)
+
+    80%
+        opacity 1
+        transform scale(.04, .04)
+        filter brightness(4) blur(0)
+
+    100%
+        opacity 0
+        transform scale(0, 0)
+        filter brightness(4) blur(2px)

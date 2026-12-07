@@ -2,15 +2,6 @@
   background-repeat: no-repeat;
   background-position: center center;
   background-size: cover;
-  background-color: transparent;
-  vertical-align: top;
-  padding: 1em;
-  color: #fff;
-  text-shadow:
-    -1px -1px 0 #000,
-    1px -1px 0 #000,
-    -1px 1px 0 #000,
-    1px 1px 0 #000;
 }
 
 .bg1 {

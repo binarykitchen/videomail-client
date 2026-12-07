@@ -60,6 +60,8 @@ To try the examples locally:
 
 Storybook starts an HTTPS development server at `https://localhost:8443` using the certificates in `etc/ssl-certs`.
 
+Under **Record → Camera recovery**, try the paused notice on a bright preview, a frozen camera that recovers automatically, and a failed restart you can retry. These stories use a simulated camera and server, so they don't need camera access. Stopping plays a bundled sample instead of sending a video.
+
 ## Installation
 
 ```sh
@@ -244,9 +246,9 @@ Recovery events:
 
 The default failure notice keeps the take. Users can retry Resume or stop to keep what they recorded. Stop, reset, unload, and submission cancel pending recovery. Streams that arrive after cancellation are stopped.
 
-On iPhones and iPads, a visible camera preview with no new frames for three seconds triggers one automatic camera restart. Live tracks alone do not prove that the picture is moving.
+On iPhones and iPads, a visible camera preview with no new frames from a live, unmuted video track for three seconds triggers one automatic restart. If the camera interrupted a running take in the foreground, recording continues on that same take once the replacement camera is ready. Manual pauses and automatic pauses when going into the background still require Resume.
 
-An active take stays paused after that restart. A second stall shows the retryable failure notice instead of repeatedly reopening the camera; an explicit recovery allows another attempt.
+A second stall before stable playback shows the retryable failure notice instead of repeatedly reopening the camera. Three consecutive checks with new frames, about one second apart, re-arm the automatic restart for another interruption. An explicit recovery also allows another attempt.
 
 Background and offscreen previews are not treated as frozen. Camera initialisation waits for actual playback and does not reload an attached live stream.
 
@@ -254,7 +256,9 @@ A camera gets 20 seconds to show its first picture once access is granted, count
 
 From the countdown until the preview arrives, pauses included, the client asks the browser to keep the screen awake with the [Screen Wake Lock API](https://developer.mozilla.org/docs/Web/API/Screen_Wake_Lock_API). Signers keep their hands busy, and a phone that locks itself would pause the take. Browsers only grant the first lock to a tap, such as Record, and iOS supports it from 18.4. Native apps on older iOS can keep the screen on themselves between `COUNTDOWN` and `PREVIEW`. 🔆
 
-Recovery cannot reconnect a lost recording WebSocket or keep a take after the app process ends. iOS suspends apps soon after they go to the background, and their socket often closes with it, which loses the take. Remind people to stay in your app until their videomail is sent, for example with `text.pausedHint`. Test the camera and microphone on physical devices, too.
+Recovery cannot reconnect a lost recording WebSocket or keep a take after the app process ends. iOS suspends apps soon after they go to the background, and their socket often closes with it, which loses the take. For a short reminder while recording is paused, set `text.pausedHint` to `"Stay here to keep your recording."` in your app.
+
+The Storybook examples simulate camera interruptions but not the iOS screenshot editor. On a physical iPhone, take and save a screenshot mid-recording, then check that the picture moves and the same take continues on return. Also test leaving the app: a take paused in the background should stay paused until you choose Resume.
 
 ### videomailClient.replay(videomail[, replayParentElementId])
 

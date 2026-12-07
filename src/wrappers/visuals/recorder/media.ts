@@ -398,16 +398,28 @@ abstract class RecorderMedia extends RecorderConnection {
   protected finishCameraRecovery(restored: boolean) {
     this.userMediaTimeout.clear();
     const resolve = this.resolveCameraRecovery;
-    const resumeRequested = restored && this.resumeAfterCameraRecovery;
+    const shouldResume = this.shouldResumeRecoveredTake(restored);
     this.cameraRecovery = undefined;
     this.resolveCameraRecovery = undefined;
     this.resumeAfterCameraRecovery = false;
-    resolve?.(restored);
 
-    // Foreground recovery alone must never restart capture.
-    if (resumeRequested && this.isPaused()) {
+    this.options.logger.debug(
+      `Recorder: camera recovery finished ${pretty({ restored, shouldResume, hidden: document.hidden })}`,
+    );
+    resolve?.(restored);
+    if (shouldResume) {
       this.resume();
     }
+  }
+
+  private shouldResumeRecoveredTake(restored: boolean) {
+    return (
+      restored &&
+      this.resumeAfterCameraRecovery &&
+      !document.hidden &&
+      !this.recordingTransportFailed &&
+      Boolean(this.isPaused())
+    );
   }
 
   protected cancelCameraRecovery() {
@@ -423,6 +435,9 @@ abstract class RecorderMedia extends RecorderConnection {
   }
 
   protected failCameraRecovery(exc: unknown) {
+    this.options.logger.debug(
+      `Recorder: camera recovery failed: ${exc instanceof Error ? exc.toString() : pretty(exc)}`,
+    );
     this.cancelCameraRecovery();
     const err = createError({
       message: "Camera recovery failed",
@@ -441,6 +456,15 @@ abstract class RecorderMedia extends RecorderConnection {
 
   public recoverCameraAfterStall() {
     return this.restoreCamera(true);
+  }
+
+  public noteStableCameraPlayback() {
+    if (this.automaticCameraRecoveryAttempted) {
+      this.automaticCameraRecoveryAttempted = false;
+      this.options.logger.debug(
+        "Recorder: stable camera playback; automatic retry re-armed.",
+      );
+    }
   }
 
   /*
@@ -488,15 +512,25 @@ abstract class RecorderMedia extends RecorderConnection {
       return Promise.resolve(true);
     }
 
+    const takeWasRunning = this.recordingActive && !this.isPaused();
+    const shouldResume = stalled && takeWasRunning && !document.hidden;
+    this.options.logger.debug(
+      `Recorder: camera recovery starting ${pretty({
+        stalled,
+        automaticRetryUsed: this.automaticCameraRecoveryAttempted,
+        reuseStream: liveStream,
+        hidden: document.hidden,
+        takeWasRunning,
+        shouldResume,
+        media: this.userMedia.getCharacteristics(),
+      })}`,
+    );
+
     if (!liveStream) {
       // Pause a running take before its camera gets replaced.
-      if (this.recordingActive && !this.isPaused()) {
+      if (takeWasRunning) {
         this.pause();
       }
-
-      this.options.logger.debug(
-        `Recorder: replacing camera stream ${pretty(this.userMedia.getCharacteristics())}`,
-      );
 
       // Release the old capture session before asking iOS for another one.
       this.userMedia.stop(undefined, { preserveRecordingState: true });
@@ -520,6 +554,8 @@ abstract class RecorderMedia extends RecorderConnection {
       this.resolveCameraRecovery = resolve;
     });
     this.cameraRecovery = recovery;
+    // Only resume an already-running take after an in-place interruption, not on return.
+    this.resumeAfterCameraRecovery = shouldResume;
     this.emit("CAMERA_RECOVERING");
 
     // Backgrounding can suspend playback without ending the camera tracks.

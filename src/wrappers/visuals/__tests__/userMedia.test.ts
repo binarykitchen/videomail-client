@@ -16,6 +16,7 @@ function createMediaFixture(audio = false) {
   const videoElement = document.createElement("video");
   const emitter = createNanoEvents<VideomailEvents>();
   const recoverCameraAfterStall = vi.fn();
+  const noteStableCameraPlayback = vi.fn();
   const videoTrack = {
     enabled: true,
     getCapabilities: () => ({ frameRate: { max: 30, min: 1 } }),
@@ -43,6 +44,7 @@ function createMediaFixture(audio = false) {
   const recorder = {
     getRawVisualUserMedia: () => videoElement,
     recoverCameraAfterStall,
+    noteStableCameraPlayback,
   } as unknown as Recorder;
   const options = mergeWithDefaultOptions({ audio: { enabled: audio } });
   const userMedia = new UserMedia(recorder, options, emitter);
@@ -672,6 +674,29 @@ describe("UserMedia", () => {
         failed: failed.mock.calls.length,
       }).toEqual({ ready: 0, failed: 1 });
     });
+  });
+
+  it("retries playback on return if the replacement camera was interrupted while hidden", async () => {
+    const { userMedia, videoElement, stream, ready, failed, onAudio, emitter } =
+      createMediaFixture();
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    const play = vi
+      .spyOn(videoElement, "play")
+      .mockRejectedValueOnce(new DOMException("Playback interrupted", "AbortError"));
+
+    userMedia.init(stream, ready, onAudio, failed, { recovering: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    hidden.mockReturnValue(false);
+    emitter.emit("VISIBLE");
+    videoElement.dispatchEvent(new Event("loadedmetadata"));
+    videoElement.dispatchEvent(new Event("playing"));
+
+    expect({
+      ready: ready.mock.calls.length,
+      failed: failed.mock.calls.length,
+      plays: play.mock.calls.length,
+    }).toEqual({ ready: 1, failed: 0, plays: 2 });
   });
 
   it("reattaches audio processing after recovery while keeping the take paused", async () => {

@@ -1,0 +1,85 @@
+// Colours
+overlay-text-color = white
+recording-active-color = #00d814
+recording-limit-near-color = #eb9369
+recording-limit-imminent-color = #ea4b2a
+countdown-ripple-border-color = rgba(recording-limit-near-color, .55)
+
+// Typography
+recorder-monospace-font-family = monospace
+recorder-numeral-font-family = ui-rounded, system-ui, sans-serif
+recorder-numeral-variant = tabular-nums
+recorder-compact-line-height = 1
+camera-switch-font-size = 30px
+recording-note-font-weight = bold
+recording-timer-font-size = 20px
+recording-timer-font-weight = 750
+countdown-font-size = 460%
+countdown-font-weight = 800
+notice-heading-font-size = clamp(1.125rem, 1rem + 1vw, 1.5rem)
+notice-heading-font-weight = 700
+notice-heading-line-height = 1.25
+notice-body-font-size = .9375rem
+notice-body-font-weight = 400
+notice-body-line-height = 1.45
+
+// Backgrounds
+camera-preview-background = rgba(50, 50, 50, .1)
+canvas-preview-background = #e4e7e7
+camera-switch-background = rgba(30, 30, 30, .85)
+camera-switch-hover-background = rgba(50, 50, 50, .9)
+recording-badge-background = rgba(10, 10, 10, .8)
+recording-limit-note-background = rgba(10, 10, 10, .9)
+notice-panel-background = #1b2027
+paused-panel-background = rgba(notice-panel-background, .92)
+entertainment-panel-background = transparent
+countdown-flash-background = radial-gradient(circle at center, rgba(overlay-text-color, .8) 0, rgba(recording-limit-near-color, .45) 15%, rgba(recording-limit-imminent-color, 0) 45%)
+
+// Corners
+camera-switch-border-radius = 8px
+recording-timer-border-radius = .4em
+notice-panel-border-radius = .75rem
+countdown-ripple-border-radius = 50%
+
+// Shadows
+recording-timer-glow = 0 0 .55em rgba(recording-active-color, .45)
+notice-panel-shadow = 0 3px 16px rgba(0, 0, 0, .24)
+notice-text-shadow = 0 1px 2px rgba(0, 0, 0, .35)
+countdown-digit-glow = 0 0 .04em overlay-text-color, 0 0 .12em rgba(recording-limit-near-color, .95), 0 0 .3em rgba(recording-limit-imminent-color, .75), 0 0 .6em rgba(recording-limit-imminent-color, .45), 0 .05em .2em rgba(0, 0, 0, .5)
+countdown-ripple-glow = 0 0 .08em rgba(recording-limit-imminent-color, .4), inset 0 0 .08em rgba(recording-limit-imminent-color, .4)
+
+// Overlay layers, from the camera picture to the notices on top.
+canvas-preview-layer = 1
+camera-switch-layer = 10
+countdown-layer = 99
+recording-overlay-layer = 100
+notifier-layer = 101
+
+// Opacity and filters
+recording-note-opacity = .9
+recording-timer-opacity = .95
+paused-countdown-opacity = .35
+countdown-preview-filter = blur(4px) brightness(.7)
+
+// Animations and transitions
+camera-switch-transition = background-color .2s ease
+recording-note-transition = all 1s ease
+recording-note-blink = blink 1s infinite
+countdown-preview-transition = filter .6s ease-out
+countdown-opacity-transition = opacity .3s
+countdown-enter-animation = countdownEnter .6s ease-in-out
+countdown-leave-animation = countdownLeave .45s ease-in-out
+countdown-ripple-animation = countdownShockwave .7s cubic-bezier(.3, .7, .4, 1) .25s
+
+// Keep both shorter than the 600 ms countdown.ts waits before hiding the overlay.
+countdown-zap-animation = countdownZap .55s ease-in
+countdown-flash-animation = countdownFlash .55s ease-out
+
+// Shared styles
+notice-surface(surface = notice-panel-background)
+    background-color surface
+    border-radius notice-panel-border-radius
+    box-shadow notice-panel-shadow
+    color overlay-text-color
+    text-align center
+    overflow-wrap anywhere

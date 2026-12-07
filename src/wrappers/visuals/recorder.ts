@@ -235,6 +235,7 @@ class Recorder extends RecorderCapture {
     });
 
     this.on("INVISIBLE", () => {
+      this.resumeAfterCameraRecovery = false;
       // A take in the background may lose its socket, see noteVisibility().
       this.noteVisibility(true);
       this.loopWithTimeouts();

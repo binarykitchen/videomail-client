@@ -231,6 +231,7 @@ function stubWebSockets() {
 
 function createRecoveryFixture() {
   vi.useFakeTimers();
+  vi.spyOn(document, "hidden", "get").mockReturnValue(false);
   const fixture = recordFrames();
   vi.spyOn(fixture.userMedia, "stop").mockRestore();
   fixture.options.reportErrors = false;
@@ -885,7 +886,7 @@ describe("Recorder", () => {
     expect(stop).toHaveBeenCalledBefore(getUserMedia);
   });
 
-  it("replaces live but frozen camera tracks without resuming or losing the take", async () => {
+  it("resumes the same running take after replacing live but frozen camera tracks", async () => {
     const { recorder, options, userMedia, live, getUserMedia, internals, loop } =
       createRecoveryFixture();
     const warn = vi.spyOn(options.logger, "warn").mockImplementation(() => undefined);
@@ -907,9 +908,37 @@ describe("Recorder", () => {
     }).toEqual({
       restored: true,
       requests: 1,
-      paused: true,
+      paused: false,
       frames: 42,
       samples: 17,
+      starts: 1,
+      warnings: [[CAMERA_STALL_WARNING]],
+    });
+  });
+
+  it("does not resume a recovery that went through the background", async () => {
+    const { recorder, options, userMedia, live, getUserMedia, stream, internals, loop } =
+      createRecoveryFixture();
+    const warn = vi.spyOn(options.logger, "warn").mockImplementation(() => undefined);
+    live.mockReturnValue(true);
+    userMedia.resume();
+    const pending = Promise.withResolvers<MediaStream>();
+    getUserMedia.mockReturnValue(pending.promise);
+
+    const recovery = recorder.recoverCameraAfterStall();
+    internals.emit("INVISIBLE");
+    internals.emit("VISIBLE");
+    pending.resolve(stream);
+    const restored = await recovery;
+
+    expect({
+      restored,
+      paused: recorder.isPaused(),
+      starts: vi.mocked(loop.start).mock.calls.length,
+      warnings: warn.mock.calls,
+    }).toEqual({
+      restored: true,
+      paused: true,
       starts: 0,
       warnings: [[CAMERA_STALL_WARNING]],
     });
@@ -960,6 +989,29 @@ describe("Recorder", () => {
       warnings: warn.mock.calls,
     }).toEqual({
       requests: 2,
+      warnings: [[CAMERA_STALL_WARNING], [CAMERA_STALL_WARNING]],
+    });
+  });
+
+  it("retries a separate interruption after stable playback without resuming a manual pause", async () => {
+    const { recorder, options, getUserMedia, loop } = createRecoveryFixture();
+    const warn = vi.spyOn(options.logger, "warn").mockImplementation(() => undefined);
+    await recorder.recoverCameraAfterStall();
+    recorder.noteStableCameraPlayback();
+
+    const restored = await recorder.recoverCameraAfterStall();
+
+    expect({
+      restored,
+      requests: getUserMedia.mock.calls.length,
+      paused: recorder.isPaused(),
+      starts: vi.mocked(loop.start).mock.calls.length,
+      warnings: warn.mock.calls,
+    }).toEqual({
+      restored: true,
+      requests: 2,
+      paused: true,
+      starts: 0,
       warnings: [[CAMERA_STALL_WARNING], [CAMERA_STALL_WARNING]],
     });
   });

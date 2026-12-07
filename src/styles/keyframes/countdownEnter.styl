@@ -1,0 +1,17 @@
+// Keep the transform and filter functions in the same order so the browser can
+// blend them. The incoming and outgoing digits cross halfway as two soft blobs.
+@keyframes countdownEnter
+    0%
+        opacity 0
+        transform scale(1.35)
+        filter blur(10px)
+
+    60%
+        opacity 1
+        transform scale(.96)
+        filter blur(0)
+
+    100%
+        opacity 1
+        transform scale(1)
+        filter blur(0)

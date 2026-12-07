@@ -15,6 +15,7 @@ import type { DespotEmitter } from "../../util/Despot";
 import Despot from "../../util/Despot";
 import createError from "../../util/error/createError";
 import createNoAccessError from "../../util/error/createNoAccessError";
+import isDOMExceptionNamed from "../../util/error/isDOMExceptionNamed";
 import VideomailError from "../../util/error/VideomailError";
 import isHidden from "../../util/html/isHidden";
 import { isAudioEnabled } from "../../util/options/audio";
@@ -392,9 +393,15 @@ class UserMedia extends Despot {
 
     this.stopWatchingPlayback?.();
 
-    this.stopWatchingPlayback = watchCameraPlayback(videoElement, () => {
-      this.stopWatchingPlayback = undefined;
-      void this.recorder.recoverCameraAfterStall();
+    this.stopWatchingPlayback = watchCameraPlayback(videoElement, {
+      hasLiveVideoTrack: () => this.isVideoReady(),
+      onStable: () => {
+        this.recorder.noteStableCameraPlayback();
+      },
+      onStalled: () => {
+        this.stopWatchingPlayback = undefined;
+        void this.recorder.recoverCameraAfterStall();
+      },
     });
   }
 
@@ -501,6 +508,12 @@ class UserMedia extends Despot {
             })
             .catch((exc: unknown) => {
               if (!this.isCurrentInitialization(initializationId)) {
+                return;
+              }
+              if (document.hidden && isDOMExceptionNamed(exc, "AbortError")) {
+                this.options.logger.debug(
+                  "UserMedia: camera playback was interrupted while hidden; will retry on return.",
+                );
                 return;
               }
               // Switching tabs can interrupt playback. Warn, but allow a later retry.
@@ -912,8 +925,15 @@ class UserMedia extends Despot {
       audioSampleRate: this.getAudioSampleRate(),
       muted: this.rawVisualUserMedia?.muted,
       paused: this.rawVisualUserMedia?.paused,
+      ended: this.rawVisualUserMedia?.ended,
       currentTime: this.rawVisualUserMedia?.currentTime,
       ...this.getVideoElementState(),
+      tracks: this.currentVisualStream?.getTracks().map((track) => ({
+        kind: track.kind,
+        readyState: track.readyState,
+        enabled: track.enabled,
+        muted: track.muted,
+      })),
     };
   }
 }

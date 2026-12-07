@@ -1,9 +1,12 @@
-bright-orange-color = #eb9369
-orange-color        = #ea4b2a
-green-color         = #00d814
-
-@import 'keyframes/*'
+@import 'const'
+@import 'keyframes/blink'
+@import 'keyframes/countdownEnter'
+@import 'keyframes/countdownLeave'
+@import 'keyframes/countdownShockwave'
+@import 'keyframes/countdownZap'
+@import 'keyframes/countdownFlash'
 @import 'countdown'
+@import 'notifier/overlays'
 @import 'recordTimer'
 
 .videomail
@@ -21,10 +24,10 @@ green-color         = #00d814
         > canvas.cameraPreviewCanvas
             position absolute
             inset 0
-            z-index 1
+            z-index canvas-preview-layer
             width 100%
             height 100%
-            background #e4e7e7
+            background canvas-preview-background
             border-radius inherit
             object-fit contain
             pointer-events none
@@ -32,63 +35,26 @@ green-color         = #00d814
 
         &.fixedAspectRatio
             > video
-            > .notifier
                 position absolute
                 inset 0
-
-            > video
                 // Host styles must not shrink a switched camera or replay inside its frame.
                 min-height 100%
                 max-height 100%
                 // Fit pictures without changing captured canvas pixels.
                 object-fit contain
 
-            > .notifier
-                width 100%
-                height 100%
-                overflow auto
-
     .recordNote
     .recordLimitNote
-    .pausedHeader
-    .pausedHint
         margin 0
         height auto
+        font-weight recording-note-font-weight
 
     .recordTimer
     .recordNote
     .recordLimitNote
-    .paused
     .facingMode
-    noscript
         position absolute
-        z-index 100
-
-    .recordNote
-    .recordLimitNote
-    .pausedHeader
-    .pausedHint
-    noscript
-        font-weight bold
-
-    .paused
-    noscript
-        width       100%
-        top         50%
-        transform   translateY(-50%)
-
-    .pausedHeader
-    .pausedHint
-        text-align  center
-        letter-spacing 4px
-        text-shadow -2px 0 white, 0 2px white, 2px 0 white, 0 -2px white
-
-    .pausedHeader
-        opacity   .9
-        font-size 460%
-
-    .pausedHint
-        font-size 150%
+        z-index recording-overlay-layer
 
     .facingMode
         right 10px
@@ -98,18 +64,18 @@ green-color         = #00d814
         min-height 44px
         padding 6px 8px
         border none
-        border-radius 8px
-        background rgba(30, 30, 30, .85)
-        color white
-        font-family monospace
-        font-size 30px
-        line-height 1
+        border-radius camera-switch-border-radius
+        background camera-switch-background
+        color overlay-text-color
+        font-family recorder-monospace-font-family
+        font-size camera-switch-font-size
+        line-height recorder-compact-line-height
         text-align center
-        z-index 10
-        transition background-color .2s ease
+        z-index camera-switch-layer
+        transition camera-switch-transition
 
         &:hover
-            background rgba(50, 50, 50, .9)
+            background camera-switch-hover-background
             cursor pointer
 
         // Keyboard users must see where focus is (WCAG 2.4.7). Mouse clicks
@@ -119,19 +85,19 @@ green-color         = #00d814
             outline-offset 2px
 
     .recordNote
-        right           .7em
-        background      rgba(10, 10, 10, .8)
-        padding         .3em .4em
-        transition      all 1s ease
-        color           green-color
-        font-family     monospace
-        opacity         .9
+        right .7em
+        background recording-badge-background
+        padding .3em .4em
+        transition recording-note-transition
+        color recording-active-color
+        font-family recorder-monospace-font-family
+        opacity recording-note-opacity
 
         &.near
-            color bright-orange-color
+            color recording-limit-near-color
 
         &.nigh
-            color orange-color
+            color recording-limit-imminent-color
 
     .recordNote
         top 3.6em
@@ -141,7 +107,7 @@ green-color         = #00d814
 
             // Endless blinking can distract or hurt. Respect "reduce motion".
             @media (prefers-reduced-motion: no-preference)
-                animation blink 1s infinite
+                animation recording-note-blink
 
     .recordLimitNote
         right .7em
@@ -151,22 +117,10 @@ green-color         = #00d814
         pointer-events none
 
         &:not(:empty)
-            background rgba(10, 10, 10, .9)
+            background recording-limit-note-background
             padding .3em .4em
-            color white
+            color overlay-text-color
             overflow-wrap anywhere
-
-    .notifier
-        overflow   hidden
-        box-sizing border-box
-
-        // Notices are plain text. Keep their "\n" line breaks visible.
-        .notifierMessage
-        .explanation
-            white-space pre-line
-
-        .notifierMessage
-            text-shadow 0 1px 1px rgba(0, 0, 0, .7)
 
     .radioGroup
         display block
@@ -178,4 +132,4 @@ green-color         = #00d814
         margin-bottom 0
 
         &.userMedia
-            background-color rgba(50, 50, 50, .1)
+            background-color camera-preview-background
