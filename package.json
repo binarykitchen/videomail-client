@@ -24,7 +24,9 @@
       "email": "michael.heuberger@binarykitchen.com"
     }
   ],
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "type": "module",
   "exports": {
     ".": {
@@ -36,11 +38,35 @@
         "types": "./dist/cjs/index.d.cts",
         "default": "./dist/cjs/index.cjs"
       }
+    },
+    "./no-inline-styles": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/no-inline-styles/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.cts",
+        "default": "./dist/no-inline-styles/cjs/index.cjs"
+      }
+    },
+    "./style.css": {
+      "types": "./dist/no-inline-styles/esm/style.d.ts",
+      "default": "./dist/no-inline-styles/esm/index.css"
     }
   },
   "main": "./dist/esm/index.js",
   "module": "./dist/esm/index.js",
   "types": "./dist/esm/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "no-inline-styles": [
+        "./dist/esm/index.d.ts"
+      ],
+      "style.css": [
+        "./dist/no-inline-styles/esm/style.d.ts"
+      ]
+    }
+  },
   "files": [
     "dist"
   ],
@@ -53,8 +79,9 @@
     "lint": "eslint --color .",
     "lint:fix": "eslint --color --fix .",
     "lint:inspect": "eslint --inspect-config",
-    "lint:package": "node --run lint:package:metadata && node --run lint:package:types -- --pack .",
+    "lint:package": "node --run lint:package:metadata && node --run lint:package:types -- --pack . && node --run lint:package:styles",
     "lint:package:metadata": "publint run --level warning",
+    "lint:package:styles": "node ./etc/checkPackageStyles.ts",
     "lint:package:types": "attw",
     "prettier": "prettier --check .",
     "prettier:fix": "prettier --write .",

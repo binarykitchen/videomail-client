@@ -74,6 +74,17 @@ const videomailClient = new VideomailClient({
 });
 ```
 
+### Sites that disallow inline styles
+
+The default import adds a `<style>` element. If your Content Security Policy (CSP) disallows inline styles, use the same client API without that injection:
+
+```ts
+import { VideomailClient } from "videomail-client/no-inline-styles";
+import "videomail-client/style.css";
+```
+
+Configure your bundler to emit the stylesheet as a separate file, or serve it yourself with a `<link rel="stylesheet">`. Serve the CSS from a source allowed by your policy, such as your own origin with `style-src 'self'`. Use `videomail-client/no-inline-styles` for every runtime import in the page; the default import still injects CSS.
+
 ## Options
 
 You can pass options to the `VideomailClient` constructor. See the annotated defaults in [src/options.ts](https://github.com/binarykitchen/videomail-client/blob/master/src/options.ts).

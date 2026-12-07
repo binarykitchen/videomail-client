@@ -2,7 +2,7 @@ import path from "node:path";
 
 import { pluginStylus } from "@rsbuild/plugin-stylus";
 import { RsdoctorRspackPlugin } from "@rsdoctor/rspack-plugin";
-import { defineConfig } from "@rslib/core";
+import { defineConfig, type LibConfig } from "@rslib/core";
 
 import isProduction from "./etc/env/isProduction.ts";
 import { NodeEnvType } from "./etc/env/NodeEnvType.ts";
@@ -16,7 +16,7 @@ const tsConfig = resolvePath("tsconfig.build.jsonc");
 const tsEntry = resolvePath(path.join(srcDir, "index.ts"));
 
 /*
- * One syntax floor for all three builds, Rsbuild's own web defaults 🌐
+ * One syntax floor for all formats, Rsbuild's own web defaults 🌐
  *
  * They used to drift apart: CJS was ES2015, ESM claimed ES2020 yet kept ES2021
  * syntax, and UMD had no target at all, so it shipped ES2022 class fields.
@@ -35,42 +35,65 @@ const BROWSER_TARGETS = ["chrome >= 87", "edge >= 88", "firefox >= 78", "safari 
  */
 const BUNDLED_DEPENDENCIES = [/[\\/]node_modules[\\/]/u];
 
+const ESM_BUILD: LibConfig = {
+  id: "esm",
+  format: "esm",
+  syntax: BROWSER_TARGETS,
+  dts: true,
+  output: {
+    distPath: {
+      root: "./dist/esm/",
+    },
+  },
+};
+
+const CJS_BUILD: LibConfig = {
+  id: "cjs",
+  format: "cjs",
+  syntax: BROWSER_TARGETS,
+  // CommonJS needs its own .d.cts declarations: given the ESM ones, TypeScript
+  // treats require() of this package as an ESM import and fails.
+  dts: {
+    autoExtension: true,
+  },
+  source: {
+    include: BUNDLED_DEPENDENCIES,
+  },
+  output: {
+    // Bundle dependencies so consumers need no extra require() calls.
+    autoExternal: false,
+    // Rslib leaves library code readable unless asked. Bundled builds are
+    // often served as-is, so shrink them here.
+    minify: true,
+    // Bundled dependencies come with licenses that require keeping their notices.
+    legalComments: "linked",
+    distPath: {
+      root: "./dist/cjs/",
+    },
+  },
+};
+
+// Same API and declarations, but emit the stylesheet instead of injecting it.
+function withExternalStyles(build: LibConfig) {
+  return {
+    ...build,
+    id: `${build.format}-external-styles`,
+    dts: false,
+    output: {
+      ...build.output,
+      injectStyles: false,
+      ...(build.format === "esm" && { copy: [resolvePath("etc/style.d.ts")] }),
+      distPath: {
+        root: `./dist/no-inline-styles/${build.format}/`,
+      },
+    },
+  };
+}
+
 export default defineConfig({
   lib: [
-    {
-      format: "esm",
-      syntax: BROWSER_TARGETS,
-      dts: true,
-      output: {
-        distPath: {
-          root: "./dist/esm/",
-        },
-      },
-    },
-    {
-      format: "cjs",
-      syntax: BROWSER_TARGETS,
-      // CommonJS needs its own .d.cts declarations: given the ESM ones, TypeScript
-      // treats require() of this package as an ESM import and fails.
-      dts: {
-        autoExtension: true,
-      },
-      source: {
-        include: BUNDLED_DEPENDENCIES,
-      },
-      output: {
-        // Bundle dependencies so consumers need no extra require() calls.
-        autoExternal: false,
-        // Rslib leaves library code readable unless asked. Bundled builds are
-        // often served as-is, so shrink them here.
-        minify: true,
-        // Bundled dependencies come with licenses that require keeping their notices.
-        legalComments: "linked",
-        distPath: {
-          root: "./dist/cjs/",
-        },
-      },
-    },
+    ESM_BUILD,
+    CJS_BUILD,
     {
       format: "umd",
       umdName: "VideomailClient",
@@ -91,6 +114,8 @@ export default defineConfig({
         },
       },
     },
+    withExternalStyles(ESM_BUILD),
+    withExternalStyles(CJS_BUILD),
   ],
   mode: isProduction() ? NodeEnvType.PRODUCTION : NodeEnvType.DEVELOPMENT,
   output: {

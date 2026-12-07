@@ -63,6 +63,8 @@ jobs:
               mv -- "$RUNNER_TEMP/$filename" "$tarball"
               node --run lint:package:metadata -- "$tarball"
               node --run lint:package:types -- "$tarball"
+              # The CSS export is not JavaScript. Check it with the built client.
+              node --run lint:package:styles
 
           - name: 🔎 Audit (detect vulnerabilities)
             run: node --run audit
