@@ -84,7 +84,7 @@ With both `video.width` and `video.height` set and `video.stretch` disabled, the
 
 On desktop, `width: 400` and `height: 300` reserve a 400×300 frame; smaller screens scale it proportionally. Both video elements fill that frame's height, with the whole picture fitted inside rather than cropped.
 
-On mobile, set `video.facingModeButton` to `true` to show the two-arrow camera-switch button once the camera is ready. It hides during the countdown and while recording, as a new camera mid-take would freeze frames. Paused takes can switch.
+On mobile, set `video.facingModeButton` to `true` to show the two-arrow camera-switch button once the camera is ready. Mobile includes iPads, even when they ask for desktop sites and their user agent says Mac, as iPad Safari and app web views do by default. It hides during the countdown and while recording, as a new camera mid-take would freeze frames. Paused takes can switch.
 
 **Record again** keeps the frame visible and releases the previous replay before opening the camera for the next take.
 
@@ -227,7 +227,7 @@ Recovery events:
 
 The default failure notice keeps the take. Users can retry Resume or stop to keep what they recorded. Stop, reset, unload, and submission cancel pending recovery. Streams that arrive after cancellation are stopped.
 
-On iOS, a visible camera preview with no new frames for three seconds triggers one automatic camera restart. Live tracks alone do not prove that the picture is moving.
+On iPhones and iPads, a visible camera preview with no new frames for three seconds triggers one automatic camera restart. Live tracks alone do not prove that the picture is moving.
 
 An active take stays paused after that restart. A second stall shows the retryable failure notice instead of repeatedly reopening the camera; an explicit recovery allows another attempt.
 

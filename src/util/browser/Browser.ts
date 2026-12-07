@@ -43,8 +43,15 @@ class Browser {
     this.result = Bowser.parse(this.ua);
   }
 
+  /*
+   * iPhones and iPads, including iPads that pose as Macs 📱
+   *
+   * iPad Safari and app web views, like our Capacitor app's, ask for desktop sites by
+   * default. Going by the user agent alone left iPads without the camera switch, without
+   * the restart of a frozen camera preview and without full-width error notices.
+   */
   public isIOS() {
-    return this.result.os.name === "iOS";
+    return this.result.os.name === "iOS" || this.isIPadWithMacUserAgent();
   }
 
   // A frozen version may hide an affected iOS 27 WebView, such as our Capacitor app.
@@ -66,11 +73,13 @@ class Browser {
       return false;
     }
 
-    if (this.isIOS()) {
-      return this.mayRunIOS27();
+    // First, as isIOS() counts these iPads, too, but their Mac user agent only reveals
+    // macOS' frozen version. WebKit's features tell their iPadOS version instead.
+    if (this.isIPadWithMacUserAgent()) {
+      return hasWebKit27Features();
     }
 
-    return this.isIPadWithMacUserAgent() && hasWebKit27Features();
+    return this.isIOS() && this.mayRunIOS27();
   }
 
   private isChrome() {

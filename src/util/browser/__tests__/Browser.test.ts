@@ -112,9 +112,44 @@ describe("Browser class", () => {
     const IPAD_APP_USER_AGENT =
       "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
 
+    // jsdom has no touch screen, unlike iPads.
+    function setMaxTouchPoints(maxTouchPoints: number) {
+      Object.defineProperty(window.navigator, "maxTouchPoints", {
+        configurable: true,
+        value: maxTouchPoints,
+      });
+    }
+
     afterEach(() => {
       Reflect.deleteProperty(window.navigator, "maxTouchPoints");
       vi.restoreAllMocks();
+    });
+
+    // Otherwise iPads got neither the camera switch nor the frozen preview's restart.
+    it("counts as iOS and mobile", () => {
+      setMaxTouchPoints(5);
+
+      const browser = new Browser(
+        mergeWithDefaultOptions({ fakeUaString: IPAD_APP_USER_AGENT }),
+      );
+
+      expect({ ios: browser.isIOS(), mobile: browser.isMobile() }).toEqual({
+        ios: true,
+        mobile: true,
+      });
+    });
+
+    it("keeps a Mac without a touch screen on desktop", () => {
+      setMaxTouchPoints(0);
+
+      const browser = new Browser(
+        mergeWithDefaultOptions({ fakeUaString: IPAD_APP_USER_AGENT }),
+      );
+
+      expect({ ios: browser.isIOS(), mobile: browser.isMobile() }).toEqual({
+        ios: false,
+        mobile: false,
+      });
     });
 
     it.each([
@@ -123,11 +158,7 @@ describe("Browser class", () => {
     ])(
       "selects the right live preview for $name",
       ({ hasWebKit27Features, usesCanvas }) => {
-        // jsdom has no touch screen, unlike iPads.
-        Object.defineProperty(window.navigator, "maxTouchPoints", {
-          configurable: true,
-          value: 5,
-        });
+        setMaxTouchPoints(5);
         vi.spyOn(CSS, "supports").mockReturnValue(hasWebKit27Features);
 
         const options = mergeWithDefaultOptions({ fakeUaString: IPAD_APP_USER_AGENT });
