@@ -49,6 +49,11 @@ function emit(buttons: Buttons, eventName: string, params?) {
   emitter.emit(eventName, params);
 }
 
+// The number on show. The previous one lingers a moment for its morph.
+function getCountdownNumber(element: HTMLElement) {
+  return element.querySelector(".countdownDigit:not(.leaving)")?.textContent;
+}
+
 // Real buttons, overlays, and countdown; fake camera/capture keep this hardware-free.
 function createCountdownFixture() {
   const element = document.createElement("div");
@@ -280,7 +285,7 @@ describe("Buttons", () => {
       const resume = element.querySelector<HTMLButtonElement>(".resume");
 
       expect({
-        countdown: element.querySelector(".countdown")?.textContent,
+        countdown: getCountdownNumber(element),
         pausedOverlay: element.querySelector<HTMLElement>(".paused")?.style.display,
         resume: [resume?.disabled, resume?.style.display],
         recordingCalls: record.mock.calls.length,
@@ -297,7 +302,7 @@ describe("Buttons", () => {
 
       element.querySelector<HTMLButtonElement>(".resume")?.click();
       await Promise.resolve();
-      const resumedAt = element.querySelector(".countdown")?.textContent;
+      const resumedAt = getCountdownNumber(element);
       vi.advanceTimersByTime(2000);
 
       expect({ resumedAt, recordings: record.mock.calls.length }).toEqual({
@@ -312,7 +317,7 @@ describe("Buttons", () => {
       recovery.mockReturnValue(pending.promise);
       element.querySelector<HTMLButtonElement>(".resume")?.click();
       vi.advanceTimersByTime(10_000);
-      const whileRecovering = element.querySelector(".countdown")?.textContent;
+      const whileRecovering = getCountdownNumber(element);
 
       pending.resolve(true);
       await pending.promise;
@@ -352,7 +357,7 @@ describe("Buttons", () => {
       const resume = element.querySelector<HTMLButtonElement>(".resume");
 
       expect({
-        countdown: element.querySelector(".countdown")?.textContent,
+        countdown: getCountdownNumber(element),
         resume: [resume?.disabled, resume?.style.display],
         recordings: record.mock.calls.length,
       }).toEqual({ countdown: "2", resume: [false, ""], recordings: 0 });
@@ -380,7 +385,7 @@ describe("Buttons", () => {
       vi.advanceTimersByTime(950);
       visuals.pause();
       vi.advanceTimersByTime(5000);
-      const remaining = element.querySelector(".countdown")?.textContent;
+      const remaining = getCountdownNumber(element);
 
       element.querySelector<HTMLButtonElement>(".resume")?.click();
       await Promise.resolve();

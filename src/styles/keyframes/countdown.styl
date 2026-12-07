@@ -1,0 +1,93 @@
+// The countdown's moves. They only play without "reduce motion", see main.styl.
+//
+// Every keyframe of an animation lists the same transform and filter functions, in
+// the same order. Browsers can only blend smoothly between matching lists.
+
+// A new number condenses out of a blur, overshoots a little and settles. Meanwhile
+// the old one melts away in the same spot. Both ease in and out, so they cross
+// halfway as two soft blobs. That's the moment they look like they morph.
+@keyframes countdownEnter
+    0%
+        opacity 0
+        transform scale(1.35)
+        filter blur(10px)
+
+    60%
+        opacity 1
+        transform scale(.96)
+        filter blur(0)
+
+    100%
+        opacity 1
+        transform scale(1)
+        filter blur(0)
+
+// The old number swells, blurs and fades: the other half of the morph.
+@keyframes countdownLeave
+    0%
+        opacity 1
+        transform scale(1)
+        filter blur(0)
+
+    100%
+        opacity 0
+        transform scale(1.15)
+        filter blur(10px)
+
+// A ring ripples out with every tick: a beat to see, not to hear 👀
+@keyframes countdownShockwave
+    0%
+        opacity 0
+        transform scale(.5)
+
+    20%
+        opacity 1
+
+    100%
+        opacity 0
+        transform scale(2.6)
+
+// The last number zaps out like an old TV switching off 📺
+//
+//   1  →  ✷  →  ───  →  ·  →
+//
+// It flashes, squashes into a glowing line, then shrinks into a dot and is gone.
+// countdown.ts hides it all 600 ms after the zap starts, so its duration in main.styl
+// has to stay below that.
+@keyframes countdownZap
+    0%
+        opacity 1
+        transform scale(1, 1)
+        filter brightness(1) blur(0)
+
+    20%
+        transform scale(1.2, 1.2)
+        filter brightness(2.2) blur(0)
+
+    50%
+        transform scale(3.5, .04)
+        filter brightness(3) blur(1px)
+
+    80%
+        opacity 1
+        transform scale(.04, .04)
+        filter brightness(4) blur(0)
+
+    100%
+        opacity 0
+        transform scale(0, 0)
+        filter brightness(4) blur(2px)
+
+// One soft burst of light behind the zap. A single flash, well under the limit of
+// three per second that keeps flashing content safe for photosensitive people.
+@keyframes countdownFlash
+    0%
+        opacity 0
+        transform scale(.4)
+
+    40%
+        opacity 1
+
+    100%
+        opacity 0
+        transform scale(1.4)
