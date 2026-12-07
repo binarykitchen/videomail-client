@@ -61,6 +61,47 @@ describe("Visuals", () => {
     vi.restoreAllMocks();
   });
 
+  describe("Space key", () => {
+    // Built visuals with a ready camera and a three-second countdown.
+    function createReadyFixture() {
+      vi.useFakeTimers();
+      const fixture = createFixture({ video: { countdown: 3, stretch: true } });
+      fixture.visuals.build();
+      const recorder = fixture.visuals.getRecorder();
+      vi.spyOn(recorder, "isReady").mockReturnValue(true);
+      // Spy before the countdown starts: it keeps a reference to the method it calls at zero.
+      const record = vi.spyOn(recorder, "record").mockImplementation(() => undefined);
+
+      return { ...fixture, record };
+    }
+
+    it.each(["pauseOrResume", "recordOrStop"] as const)(
+      "counts down before %s starts a take",
+      (shortcut) => {
+        const { visuals, record } = createReadyFixture();
+
+        visuals[shortcut]();
+
+        expect({
+          countingDown: visuals.isCountingDown(),
+          recordings: record.mock.calls.length,
+        }).toEqual({ countingDown: true, recordings: 0 });
+      },
+    );
+
+    it.each(["pauseOrResume", "recordOrStop"] as const)(
+      "starts the take once the countdown of %s is over",
+      (shortcut) => {
+        const { visuals, record } = createReadyFixture();
+
+        visuals[shortcut]();
+        vi.advanceTimersByTime(3000);
+
+        expect(record).toHaveBeenCalledOnce();
+      },
+    );
+  });
+
   it("reports hidden before it is built", () => {
     const { visuals } = createFixture();
 

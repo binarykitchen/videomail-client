@@ -473,6 +473,10 @@ class Visuals extends Despot {
     });
   }
 
+  /*
+   * The Space key's actions. A new take goes through record(), so it counts down just
+   * like the Record button. Starting right away left signers no time for their hands.
+   */
   public pauseOrResume() {
     if (this.isCountingDown()) {
       // A countdown is not recordable yet, but Space must still pause or resume it.
@@ -489,7 +493,7 @@ class Visuals extends Despot {
       } else if (this.recorder.isPaused()) {
         this.resumeFromControl();
       } else if (this.recorder.isReady()) {
-        this.recorder.record();
+        this.record();
       }
     }
   }
@@ -499,7 +503,7 @@ class Visuals extends Despot {
       if (this.isRecording()) {
         this.stop();
       } else if (this.recorder.isReady()) {
-        this.recorder.record();
+        this.record();
       }
     }
   }
