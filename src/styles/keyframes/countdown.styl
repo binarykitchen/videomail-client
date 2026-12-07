@@ -1,4 +1,4 @@
-// The countdown's moves. They only play without "reduce motion", see main.styl.
+// The countdown's moves. They only play without "reduce motion", see countdown.styl.
 //
 // Every keyframe of an animation lists the same transform and filter functions, in
 // the same order. Browsers can only blend smoothly between matching lists.
@@ -34,25 +34,25 @@
         transform scale(1.15)
         filter blur(10px)
 
-// A ring ripples out with every tick: a beat to see, not to hear 👀
+// A quiet ring ripples out with every tick: a beat to see, not to hear 👀
 @keyframes countdownShockwave
     0%
         opacity 0
         transform scale(.5)
 
     20%
-        opacity 1
+        opacity .55
 
     100%
         opacity 0
-        transform scale(2.6)
+        transform scale(1.8)
 
 // The last number zaps out like an old TV switching off 📺
 //
 //   1  →  ✷  →  ───  →  ·  →
 //
 // It flashes, squashes into a glowing line, then shrinks into a dot and is gone.
-// countdown.ts hides it all 600 ms after the zap starts, so its duration in main.styl
+// countdown.ts hides it all 600 ms after the zap starts, so its duration in countdown.styl
 // has to stay below that.
 @keyframes countdownZap
     0%

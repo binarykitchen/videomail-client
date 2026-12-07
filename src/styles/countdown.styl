@@ -1,0 +1,101 @@
+.videomail
+    .visuals
+        // The camera picture goes soft and dim behind the countdown, so the numbers
+        // pop. Only the picture: notices and overlays stay sharp. Filters never reach
+        // captured frames, so recordings stay crisp. No transform here, as an inline
+        // one does the mirroring.
+        &.countingDown
+            > video
+            > canvas
+                filter blur(4px) brightness(.7)
+
+        // And it eases back into focus as the last number zaps out.
+        @media (prefers-reduced-motion: no-preference)
+            &.countingDown
+                > video
+                > canvas
+                    transition filter .6s ease-out
+
+    // Covers the visuals, so the numbers sit right in the middle and the effects
+    // have room to play. Taps go straight through.
+    .countdown
+        position absolute
+        inset 0
+        // Just below the other overlays, so the Paused note and REC stay on top,
+        // whatever order host markup lists them in.
+        z-index 99
+        display grid
+        place-items center
+        margin 0
+        overflow hidden
+        border-radius inherit
+        font-size 460%
+        pointer-events none
+
+        // Fades to a ghost while paused, so the Paused note on top reads well.
+        &.frozen
+            opacity .35
+
+    .countdownDigit
+        // All numbers share one grid cell: the old one melts away where the new one lands.
+        grid-row 1
+        grid-column 1
+        position relative
+        color white
+        font-family ui-rounded, system-ui, sans-serif
+        font-weight 800
+        font-variant-numeric tabular-nums
+        line-height 1
+        text-shadow 0 0 .04em white, 0 0 .12em rgba(bright-orange-color, .95), 0 0 .3em rgba(orange-color, .75), 0 0 .6em rgba(orange-color, .45), 0 .05em .2em rgba(0, 0, 0, .5)
+
+        // Without motion, numbers simply swap. With motion, animations fade them out.
+        &.leaving
+        &.zapping
+            opacity 0
+
+    // The morphs, shockwaves and zap only play for those who don't mind motion.
+    @media (prefers-reduced-motion: no-preference)
+        .countdown
+            transition opacity .3s
+
+            // Freezes mid-morph, just like a paused video.
+            &.frozen
+                .countdownDigit
+                .countdownDigit:after
+                    animation-play-state paused
+
+            // A soft flash bursts out of the middle as the last number goes.
+            &.zapping:after
+                content ""
+                position absolute
+                inset 0
+                background radial-gradient(circle at center, rgba(white, .8) 0, rgba(bright-orange-color, .45) 15%, rgba(orange-color, 0) 45%)
+                opacity 0
+                animation countdownFlash .55s ease-out
+
+        .countdownDigit
+            animation countdownEnter .6s ease-in-out
+
+            // A quiet ring ripples out as each number lands, gone by the next tick.
+            &:after
+                content ""
+                position absolute
+                top 50%
+                left 50%
+                width 1.2em
+                height 1.2em
+                margin -.6em 0 0 -.6em
+                border .025em solid rgba(bright-orange-color, .55)
+                border-radius 50%
+                box-shadow 0 0 .08em rgba(orange-color, .4), inset 0 0 .08em rgba(orange-color, .4)
+                opacity 0
+                animation countdownShockwave .7s cubic-bezier(.3, .7, .4, 1) .25s
+
+            // Melts away while the new number condenses: together, they morph.
+            &.leaving
+                animation countdownLeave .45s ease-in-out
+
+            // Must end before countdown.ts hides it all 600 ms after the zap starts.
+            &.zapping
+                animation countdownZap .55s ease-in
+

@@ -10,7 +10,7 @@ const TICK_INTERVAL_MS = 950;
 /*
  * How long the last number gets to zap out before the countdown hides ⚡
  *
- * A touch longer than the zap animation's .55s in src/styles/main.styl, so it always
+ * A touch longer than the zap animation's .55s in src/styles/countdown.styl, so it always
  * finishes. Keep the two in sync.
  */
 const ZAP_DURATION_MS = 600;
@@ -23,7 +23,7 @@ const DIGIT_CLASS = "countdownDigit";
 
 /*
  * Set on the visuals element while counting. It frosts the camera picture behind the
- * numbers. Only the picture: notices and the Paused note stay sharp. See main.styl.
+ * numbers. Only the picture: notices and the Paused note stay sharp. See countdown.styl.
  */
 const COUNTING_DOWN_CLASS = "countingDown";
 
