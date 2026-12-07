@@ -26,6 +26,7 @@ function createFixture() {
 function emit(
   notifier: Notifier,
   eventName:
+    | "BEGIN_VIDEO_ENCODING"
     | "CONNECTING"
     | "PROGRESS"
     | "STOPPING"
@@ -123,6 +124,22 @@ describe("Notifier", () => {
 
     expect(element.querySelector(".explanation")?.textContent).toBe(
       "Camera access was denied",
+    );
+  });
+
+  // Reconnecting showed "Connecting …" above the offline hint of the error before.
+  it("drops the previous explanation for a notice without one", () => {
+    const { element, notifier } = createFixture();
+    notifier.build();
+    notifier.notify(
+      "Unable to connect to the server",
+      "Your device appears to be offline.",
+    );
+
+    emit(notifier, "CONNECTING");
+
+    expect(element.querySelector<HTMLElement>(".explanation")?.style.display).toBe(
+      "none",
     );
   });
 
@@ -247,6 +264,19 @@ describe("Notifier", () => {
 
     expect(element.querySelector(".explanation")?.textContent).toBe(
       "Video: 50%, Audio: 25%",
+    );
+  });
+
+  it("hides the upload progress once encoding begins", () => {
+    const { element, notifier } = createFixture();
+    notifier.build();
+    emit(notifier, "STOPPING", {});
+    emit(notifier, "PROGRESS", { frameProgress: "100%" });
+
+    emit(notifier, "BEGIN_VIDEO_ENCODING");
+
+    expect(element.querySelector<HTMLElement>(".explanation")?.style.display).toBe(
+      "none",
     );
   });
 

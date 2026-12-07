@@ -158,12 +158,11 @@ class Notifier extends Despot {
 
     const lead = `${this.options.text.encoding} …`;
 
+    // Without an explanation, notify() also hides the upload progress shown so far.
     this.notify(lead, undefined, {
       stillWait: true,
       entertain: this.options.notifier.entertain,
     });
-
-    this.hideExplanation();
   }
 
   private initEvents() {
@@ -498,6 +497,13 @@ class Notifier extends Despot {
 
     if (explanation && explanation.length > 0) {
       this.setExplanation(explanation);
+    } else {
+      /*
+       * A notice without one must not keep the previous notice's explanation 🧹
+       * Reconnecting on flaky mobile data showed "Connected" above "Your device appears
+       * to be offline", left over from the error before.
+       */
+      this.hideExplanation();
     }
 
     if (entertain) {
