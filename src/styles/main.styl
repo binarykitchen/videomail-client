@@ -45,18 +45,14 @@
 
     .recordNote
     .recordLimitNote
+        position absolute
+        z-index recording-overlay-layer
         margin 0
         height auto
         font-weight recording-note-font-weight
 
-    .recordTimer
-    .recordNote
-    .recordLimitNote
     .facingMode
         position absolute
-        z-index recording-overlay-layer
-
-    .facingMode
         right 10px
         bottom 10px
         box-sizing border-box
@@ -64,8 +60,8 @@
         min-height 44px
         padding 6px 8px
         border none
-        border-radius camera-switch-border-radius
-        background camera-switch-background
+        border-radius small-overlay-border-radius
+        background recorder-overlay-background
         color overlay-text-color
         font-family recorder-monospace-font-family
         font-size camera-switch-font-size
@@ -85,12 +81,9 @@
             outline-offset 2px
 
     .recordNote
-        right .7em
-        background recording-badge-background
-        padding .3em .4em
-        transition recording-note-transition
+    .recordTimer
+        background recorder-overlay-background
         color recording-active-color
-        font-family recorder-monospace-font-family
         opacity recording-badge-opacity
 
         &.near
@@ -101,6 +94,10 @@
 
     .recordNote
         top 3.6em
+        right .7em
+        padding .3em .4em
+        transition recording-note-transition
+        font-family recorder-monospace-font-family
 
         &:before
             content   "REC"
@@ -117,7 +114,7 @@
         pointer-events none
 
         &:not(:empty)
-            background recording-badge-background
+            background recorder-overlay-background
             padding .3em .4em
             color overlay-text-color
             overflow-wrap anywhere
