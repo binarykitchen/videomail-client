@@ -58,6 +58,16 @@ abstract class RecorderConnection extends RecorderStreamWriter {
   // Unset until a socket opens, so the first connection gets its retries, see wantsRetry().
   protected connectionOpenedAt?: number | undefined;
 
+  // Who waits for the connection in progress, retries included, see waitForConnection().
+  private readonly connectCallbacks: (() => void)[] = [];
+
+  /*
+   * Record was asked for while the connection was down ⏳ The take starts once the server
+   * is ready again, see RecorderCapture.recordIfRequested(), or lapses, see
+   * cancelTakeRequest().
+   */
+  protected takeRequested = false;
+
   protected abstract executeCommand(command: VideomailCommand): void;
   public abstract isUserMediaLoaded(): boolean | undefined;
   public abstract validate(): boolean;
@@ -86,6 +96,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     this.options.logger.debug(debugLine);
 
     const canReconnect = this.canReconnectAfterStreamClose();
+    const wasConnected = this.connected;
 
     // A socket can close before it ever opened: that attempt stays pending until it fails or retries.
     this.dropConnection();
@@ -103,6 +114,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
       this.streamBackpressured = false;
       this.resumeAfterDrain = false;
       this.reconnecting = true;
+      this.announceLostConnection(wasConnected);
       this.initSocket();
     } else if (this.shouldReportStreamClose()) {
       const stream = this.stream;
@@ -121,6 +133,60 @@ abstract class RecorderConnection extends RecorderStreamWriter {
       this.validate() ||
       (this.blocking && !this.mediaTransmissionStarted)
     );
+  }
+
+  /*
+   * An established, idle connection dropped, e.g. on flaky mobile data 📶
+   *
+   * DISCONNECTED stopped firing in 2024, when closing started to reconnect instead. Hosts
+   * and our own notice never heard of it since. Reconnecting still follows right after.
+   */
+  private announceLostConnection(wasConnected: boolean) {
+    if (wasConnected) {
+      this.emit("DISCONNECTED");
+    }
+  }
+
+  /*
+   * Runs the callback once the connection in progress opens, retries included 🔌
+   *
+   * A second caller used to be dropped while connecting. "Record again" during a reconnect
+   * then never sent its "back" command, so its countdown never came.
+   */
+  private waitForConnection(cb?: () => void) {
+    if (cb) {
+      this.connectCallbacks.push(cb);
+    }
+  }
+
+  private runConnectCallbacks() {
+    // Taken out first, so a callback starting another connection waits for that one.
+    const callbacks = this.connectCallbacks.splice(0);
+
+    callbacks.forEach((callback) => {
+      callback();
+    });
+  }
+
+  // The connection won't open any more, so nobody may act on it later, e.g. record.
+  protected forgetConnectCallbacks() {
+    this.connectCallbacks.length = 0;
+  }
+
+  /*
+   * A take asked for while the connection was down won't start any more 🚫
+   *
+   * Starting it whenever a connection comes back, maybe minutes later, would surprise
+   * people. Waiting forever left Record disabled for good after the countdown, so the
+   * controls hear about it, too.
+   */
+  private cancelTakeRequest() {
+    if (!this.takeRequested) {
+      return;
+    }
+
+    this.takeRequested = false;
+    this.emit("RECORDING_CANCELLED");
   }
 
   protected closeIdleConnection(reason: string) {
@@ -142,6 +208,9 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     this.connectionTimeout.clear();
     this.reconnectTimeout.clear();
     this.stopPings();
+    this.forgetConnectCallbacks();
+    // E.g. in the background: coming back must not start a take on its own.
+    this.cancelTakeRequest();
     this.discardSocket();
   }
 
@@ -210,8 +279,10 @@ abstract class RecorderConnection extends RecorderStreamWriter {
 
     // An idle transport error follows the same recovery path as an idle close.
     this.reconnecting ||= this.canReconnectAfterStreamClose();
+    const wasConnected = this.connected;
     this.dropConnection();
     this.stopPings();
+    this.announceLostConnection(wasConnected);
     this.handleConnectionFailure({ url2Connect, cause: "error" });
   }
 
@@ -329,6 +400,8 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     this.connectionFailed = true;
     this.stopConnecting();
     this.reconnecting = false;
+    this.forgetConnectCallbacks();
+    this.cancelTakeRequest();
     const reconnectAttempts = this.reconnectAttempts;
     this.reconnectAttempts = 0;
 
@@ -472,6 +545,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
         "Recorder: already **connecting**. Not going to initialize a new WebSocket connection.",
       );
 
+      this.waitForConnection(cb);
       return;
     }
 
@@ -584,8 +658,9 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     const stream = new SocketStream(nativeSocket);
     this.stream = stream;
 
+    this.waitForConnection(cb);
     this.startConnectionTimeout(url2Connect);
-    this.listenToStream(stream, url2Connect, cb);
+    this.listenToStream(stream, url2Connect);
   }
 
   private startConnectionTimeout(url2Connect: string) {
@@ -611,7 +686,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     }, this.options.timeouts.connection);
   }
 
-  private listenToStream(stream: SocketStream, url2Connect: string, cb?: () => void) {
+  private listenToStream(stream: SocketStream, url2Connect: string) {
     stream.on("close", (closeDetails) => {
       if (this.stream === stream) {
         // Keep the native details for reports. Code 1006, for example, means it dropped.
@@ -622,7 +697,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
 
     stream.on("connect", () => {
       if (this.stream === stream) {
-        this.handleStreamConnect(stream, cb);
+        this.handleStreamConnect(stream);
       }
     });
 
@@ -647,7 +722,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     });
   }
 
-  private handleStreamConnect(stream: SocketStream, cb?: () => void) {
+  private handleStreamConnect(stream: SocketStream) {
     this.options.logger.debug(`${PIPE_SYMBOL}Stream *connect* event emitted`);
 
     this.connectionTimeout.clear();
@@ -662,7 +737,7 @@ abstract class RecorderConnection extends RecorderStreamWriter {
 
       this.emit("CONNECTED");
 
-      cb?.();
+      this.runConnectCallbacks();
     }
   }
 

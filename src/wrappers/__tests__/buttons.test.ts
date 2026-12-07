@@ -201,6 +201,25 @@ describe("Buttons", () => {
     });
   });
 
+  // Connecting failed for good after the countdown, so its take never started.
+  it("puts Record back once a requested take got cancelled", () => {
+    const { buttons, element } = createFixture({ loadUserMediaOnRecord: true });
+    buttons.build();
+    emit(buttons, "FORM_READY", { paused: false });
+    emit(buttons, "CONNECTED");
+    emit(buttons, "COUNTDOWN");
+    const record = element.querySelector<HTMLButtonElement>(".record");
+
+    emit(buttons, "RECORDING_CANCELLED");
+    const whileDisconnected = record?.disabled;
+    emit(buttons, "CONNECTED");
+
+    expect({ whileDisconnected, onceConnected: record?.disabled }).toEqual({
+      whileDisconnected: true,
+      onceConnected: false,
+    });
+  });
+
   it("shows an enabled record-again button for preview", () => {
     const { buttons, element } = createFixture();
     buttons.build();

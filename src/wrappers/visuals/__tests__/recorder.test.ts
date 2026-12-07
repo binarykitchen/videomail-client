@@ -56,7 +56,7 @@ interface RecorderInternals {
     url2Connect: string;
     cause: "timeout" | "closed" | "error";
   }): void;
-  initSocket(): void;
+  initSocket(cb?: () => void): void;
   failConnection(params: {
     url2Connect: string;
     cause: "timeout" | "closed" | "error";
@@ -1940,6 +1940,122 @@ describe("Recorder", () => {
       }).toEqual({ attempts: 1, errors: 0 });
     },
   );
+
+  describe("while a connection is on its way", () => {
+    // A recorder whose WebSockets the test opens, fails and closes itself.
+    function createConnectingFixture() {
+      vi.useFakeTimers();
+      const fixture = createFixture();
+      fixture.options.reportErrors = false;
+      const sockets = stubWebSockets();
+      const internals = fixture.recorder as unknown as RecorderInternals;
+
+      return { ...fixture, sockets, internals };
+    }
+
+    // A Record tap during a reconnect used to count down into nothing.
+    it("calls back a second caller once the connection opens", () => {
+      const { sockets, internals } = createConnectingFixture();
+      const connected = vi.fn();
+      internals.initSocket();
+
+      internals.initSocket(connected);
+      sockets[0]?.open();
+
+      expect(connected).toHaveBeenCalledOnce();
+    });
+
+    it("calls back once a retried connection opens", () => {
+      const { sockets, internals } = createConnectingFixture();
+      const connected = vi.fn();
+      internals.initSocket(connected);
+
+      sockets[0]?.fail();
+      vi.advanceTimersByTime(1000);
+      sockets[1]?.open();
+
+      expect(connected).toHaveBeenCalledOnce();
+    });
+
+    // A take must never start out of the blue, long after connecting failed.
+    it("forgets its callbacks once connecting fails for good", () => {
+      const { options, sockets, internals } = createConnectingFixture();
+      const connected = vi.fn();
+      internals.initSocket(connected);
+      internals.failConnection({ url2Connect: options.socketUrl, cause: "timeout" });
+
+      internals.initSocket();
+      sockets[1]?.open();
+
+      expect(connected).not.toHaveBeenCalled();
+    });
+
+    it.each(["close", "error"])(
+      "announces an established connection lost to a %s",
+      (event) => {
+        const { recorder, sockets, internals } = createConnectingFixture();
+        const disconnected = vi.fn();
+        recorder.on("DISCONNECTED", disconnected);
+        internals.initSocket();
+        sockets[0]?.open();
+
+        if (event === "error") {
+          sockets[0]?.fail();
+        } else {
+          sockets[0]?.closeFromServer(1001);
+        }
+
+        expect(disconnected).toHaveBeenCalledOnce();
+      },
+    );
+
+    // Asks for a take while disconnected. Only that first call runs for real: a take
+    // itself needs a camera, see recordFrames().
+    function requestTake(recorder: Recorder) {
+      const record = vi.spyOn(recorder, "record");
+      recorder.record();
+      record.mockImplementation(() => undefined);
+
+      return record;
+    }
+
+    it("starts a take asked for meanwhile once the server is ready", () => {
+      const { recorder, sockets, internals } = createConnectingFixture();
+      const record = requestTake(recorder);
+
+      sockets[0]?.open();
+      internals.executeCommand({ command: "ready" });
+
+      // Once for asking, once for starting the take.
+      expect(record).toHaveBeenCalledTimes(2);
+    });
+
+    // The controls mustn't wait for it forever, and it mustn't start out of the blue later.
+    it.each(["fails for good", "gets closed in the background"])(
+      "cancels a take asked for meanwhile when connecting %s",
+      (outcome) => {
+        const { options, recorder, sockets, internals } = createConnectingFixture();
+        const cancelled = vi.fn();
+        recorder.on("RECORDING_CANCELLED", cancelled);
+        const record = requestTake(recorder);
+
+        if (outcome === "fails for good") {
+          internals.failConnection({ url2Connect: options.socketUrl, cause: "timeout" });
+        } else {
+          internals.closeIdleConnection("background");
+        }
+        // Back later, when nobody asks for a take any more.
+        internals.initSocket();
+        sockets[1]?.open();
+        internals.executeCommand({ command: "ready" });
+
+        expect({
+          cancellations: cancelled.mock.calls.length,
+          records: record.mock.calls.length,
+        }).toEqual({ cancellations: 1, records: 1 });
+      },
+    );
+  });
 
   it("ignores late error, connect and data events from a discarded socket", () => {
     vi.useFakeTimers();

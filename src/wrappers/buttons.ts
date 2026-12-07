@@ -268,6 +268,20 @@ class Buttons extends Despot {
     this.updateControls({ recordReady: false, audioReady: false });
   }
 
+  /*
+   * The take asked for after the countdown won't start, see RECORDING_CANCELLED 🔁
+   *
+   * Only RECORDING moves on from the countdown, so the controls used to stay there with
+   * Record disabled for good. Back to Record, which waits for the connection again.
+   */
+  private onRecordingCancelled() {
+    if (this.controlState.phase === "countdown") {
+      this.setPhase("idle");
+    }
+
+    this.lockRecordAndAudio();
+  }
+
   private recordAgain() {
     this.updateControls({ previewLocked: true });
     this.container.beginWaiting();
@@ -375,6 +389,7 @@ class Buttons extends Despot {
     this.on("DISCONNECTED", lockRecordAndAudio);
     // The old camera is gone until the other one is ready, so there's nothing to record.
     this.on("SWITCH_FACING_MODE", lockRecordAndAudio);
+    this.on("RECORDING_CANCELLED", this.onRecordingCancelled.bind(this));
     this.on("ERROR", ({ err, recoverable }) => {
       if (recoverable) {
         this.updateControls({ previewLocked: false });

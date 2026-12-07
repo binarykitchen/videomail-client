@@ -25,10 +25,12 @@ import Replay from "./visuals/replay";
 /*
  * Events that can start or end a take, or bring the page back. Each one decides about the
  * screen wake lock again. VISIBLE is in there, as browsers drop the lock on hidden pages.
+ * RECORDING_CANCELLED, too: the countdown held the lock for a take that never came.
  */
 const SCREEN_WAKE_LOCK_EVENTS: readonly (keyof VideomailEvents)[] = [
   "COUNTDOWN",
   "RECORDING",
+  "RECORDING_CANCELLED",
   "RESUMING",
   "PREVIEW",
   "RESETTING",

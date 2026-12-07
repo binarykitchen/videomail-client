@@ -196,6 +196,8 @@ For native apps, call `recoverConnection()` when the app returns to the foregrou
 
 Reconnects unused transport without requesting camera permission, resetting the form or starting a take. Call it when a native app foregrounds or its network connection returns. It returns immediately; `CONNECTING` and `CONNECTED` report connection progress.
 
+When an idle connection drops by itself, for example on flaky mobile data, `DISCONNECTED` fires and the client reconnects right away. A take requested meanwhile, with Record or `record()`, starts once the server is ready again. If connecting fails for good, or the app goes to the background first, `RECORDING_CANCELLED` fires instead and Record waits for the connection again. A take never starts on its own later.
+
 It heals "Unable to connect to the server", too. That notice doesn't lock the form, and the client reconnects by itself once the browser is back online or the page becomes visible again. A first connection gets two more tries before the notice shows up. 🔁
 
 ### videomailClient.recoverCamera()

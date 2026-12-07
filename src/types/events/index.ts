@@ -35,7 +35,7 @@ export interface VideomailEvents {
   COUNTDOWN: () => void;
   // About to turn audio off.
   DISABLING_AUDIO: () => void;
-  // The server connection has closed.
+  // An established, idle server connection dropped. Reconnecting follows right away.
   DISCONNECTED: () => void;
   // About to turn audio on.
   ENABLING_AUDIO: () => void;
@@ -71,6 +71,8 @@ export interface VideomailEvents {
   PROGRESS: (params: VideomailProgressParams) => void;
   // Recording is in progress.
   RECORDING: (params: VideomailRecordingParams) => void;
+  // A take asked for during a reconnect won't start, e.g. as connecting failed for good.
+  RECORDING_CANCELLED: () => void;
   // The server's recording byte limit is near.
   RECORDING_LIMIT_NEAR: () => void;
   // The submitted video is visible.

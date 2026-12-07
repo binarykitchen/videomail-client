@@ -533,6 +533,8 @@ abstract class RecorderCapture extends RecorderMedia {
   public override reset() {
     this.captureGeneration++;
     this.stopAfterFrameEncoding = false;
+    // A reset ends a take asked for, too. RESETTING puts the controls back already.
+    this.takeRequested = false;
     this.stopTimeout.clear();
     // It would stop on its next tick anyway, but an unloaded recorder leaves no timers behind.
     this.stopUploadWaitTicker();
@@ -943,6 +945,30 @@ abstract class RecorderCapture extends RecorderMedia {
     return newLoop;
   }
 
+  /*
+   * Starts the take asked for while the connection was down, see record() ⏯️
+   *
+   * Only for the server's "ready" on a connection that came back. A request made before
+   * connecting failed for good, or before the idle connection got closed, has lapsed.
+   */
+  protected recordIfRequested() {
+    if (!this.takeRequested) {
+      return;
+    }
+
+    this.takeRequested = false;
+
+    if (this.userMediaLoaded || this.options.loadUserMediaOnRecord) {
+      this.record();
+    } else {
+      this.once("USER_MEDIA_READY", () => {
+        if (!this.unloaded) {
+          this.record();
+        }
+      });
+    }
+  }
+
   public override record() {
     if (this.unloaded || this.cameraRecovery) {
       return;
@@ -952,23 +978,9 @@ abstract class RecorderCapture extends RecorderMedia {
     if (!this.connected) {
       this.options.logger.debug("Recorder: reconnecting before recording …");
 
-      this.initSocket(() => {
-        this.once("SERVER_READY", () => {
-          if (this.unloaded) {
-            return;
-          }
-
-          if (this.userMediaLoaded || this.options.loadUserMediaOnRecord) {
-            this.record();
-          } else {
-            this.once("USER_MEDIA_READY", () => {
-              if (!this.unloaded) {
-                this.record();
-              }
-            });
-          }
-        });
-      });
+      // The take starts once the server is ready again, see recordIfRequested().
+      this.takeRequested = true;
+      this.initSocket();
 
       return;
     }

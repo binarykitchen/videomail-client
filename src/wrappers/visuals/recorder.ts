@@ -76,6 +76,8 @@ class Recorder extends RecorderCapture {
         case "ready":
           this.prepareRecordingBudget(command.args?.recordingBudget);
           this.emit("SERVER_READY");
+          // A take asked for while reconnecting can start now.
+          this.recordIfRequested();
 
           if (!this.userMediaTimeout.isPending()) {
             if (this.options.loadUserMediaOnRecord) {
@@ -172,6 +174,8 @@ class Recorder extends RecorderCapture {
     this.stopConnecting();
     this.reconnecting = false;
     this.reconnectAttempts = 0;
+    // A rebuilt recorder mustn't act on what this one waited for, e.g. a Record tap.
+    this.forgetConnectCallbacks();
     // A rebuilt recorder's first connection gets its retries again.
     this.connectionOpenedAt = undefined;
 
