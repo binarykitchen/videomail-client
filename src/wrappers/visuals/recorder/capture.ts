@@ -657,7 +657,7 @@ abstract class RecorderCapture extends RecorderMedia {
     // Not 0: types this browser already failed to encode aren't worth another try.
     typeIndex = this.firstEncodableImageTypeIndex,
     lastError?: unknown,
-  ) {
+  ): Promise<Blob | undefined> {
     if (generation !== this.captureGeneration) {
       return undefined;
     }

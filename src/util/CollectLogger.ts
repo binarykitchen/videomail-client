@@ -35,9 +35,9 @@ class CollectLogger {
         this.logger.debug(output);
       } else if (this.logger.groupCollapsed) {
         this.logger.groupCollapsed(output);
-        this.logger.trace("Trace");
-        this.logger.groupEnd();
-      } else if (this.logger.debug) {
+        this.logger.trace?.("Trace");
+        this.logger.groupEnd?.();
+      } else if (typeof this.logger.debug === "function") {
         this.logger.debug(output);
       } else {
         // Custom loggers may lack debug support.

@@ -119,16 +119,16 @@ abstract class RecorderMedia extends RecorderConnection {
     return this.blocking;
   }
 
-  private userMediaErrorCallback(err, usedConstraints: MediaStreamConstraints) {
+  private userMediaErrorCallback(exc: unknown, usedConstraints: MediaStreamConstraints) {
     if (this.cameraRecovery) {
-      this.failCameraRecovery(err);
+      this.failCameraRecovery(exc);
       return;
     }
 
     if (this.unloaded) {
       // Camera callbacks can arrive after unload. Log them without showing an error.
       this.options.logger.debug(
-        `Recorder: already unloaded. Not going to throw error ${pretty(err)}`,
+        `Recorder: already unloaded. Not going to throw error ${pretty(exc)}`,
       );
       return;
     }
@@ -136,6 +136,8 @@ abstract class RecorderMedia extends RecorderConnection {
     this.userMediaLoading = false;
     this.userMediaTimeout.clear();
 
+    // Camera APIs reject with DOMExceptions, which are Errors. Anything else gets wrapped.
+    const err = exc instanceof Error ? exc : createError({ exc, options: this.options });
     const characteristics = this.userMedia?.getCharacteristics();
 
     this.options.logger.debug(
