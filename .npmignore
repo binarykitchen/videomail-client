@@ -10,7 +10,7 @@ test
 audit-ci.json
 chromatic.config.json
 eslint.config.js
-prettier.config.js
+prettier.config.ts
 tsconfig.json
 package-lock.json
 *.code-workspace

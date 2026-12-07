@@ -1,7 +1,6 @@
-//@ts-check
+import type { Config } from "prettier";
 
-/** @type {import("prettier").Config} */
-const config = {
+const config: Config = {
   plugins: [
     "prettier-plugin-curly",
     "prettier-plugin-sh",

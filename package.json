@@ -56,8 +56,8 @@
     "lint:package": "node --run lint:package:metadata && node --run lint:package:types -- --pack .",
     "lint:package:metadata": "publint run --level warning",
     "lint:package:types": "attw",
-    "prettier": "prettier --check ./etc ./src ./.storybook *.ts *.js",
-    "prettier:fix": "prettier --write ./etc ./src ./.storybook *.ts *.js",
+    "prettier": "prettier --check .",
+    "prettier:fix": "prettier --write .",
     "quality": "npm run test && npm run prettier && npm run lint && npm run types && npm run audit",
     "release": "release-it --only-version --config ./etc/release-it.ts",
     "storybook": "cross-env BROWSER=chromium storybook dev --open -p 8443 -h localhost --https --ssl-cert ./etc/ssl-certs/localhost.crt --ssl-key ./etc/ssl-certs/localhost.key",
@@ -66,7 +66,6 @@
     "types": "tsc --noEmit",
     "types:config": "tsc --showConfig"
   },
-  "prettier": "./prettier.config.js",
   "dependencies": {
     "bowser": "2.15.1",
     "deepmerge": "4.3.1",

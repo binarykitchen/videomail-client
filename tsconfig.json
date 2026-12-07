@@ -4,7 +4,7 @@
     "src",
     ".storybook/*.ts",
     "eslint.config.js",
-    "prettier.config.js",
+    "prettier.config.ts",
     "vite.config.ts",
     "rslib.config.ts"
   ],
