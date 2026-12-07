@@ -9,7 +9,7 @@ export interface MediaDiagnostics {
 async function collectMediaDiagnostics() {
   const mediaDevicesType = typeof navigator.mediaDevices;
   // lib.dom marks this property as required, but secure-context restrictions can omit it.
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- see above
   const getUserMediaType = typeof navigator.mediaDevices?.getUserMedia;
   const diagnostics = [
     `secureContext=${String(globalThis.isSecureContext)}`,
@@ -21,8 +21,7 @@ async function collectMediaDiagnostics() {
   let enumerateDevices: MediaDeviceInfo[] | undefined;
 
   try {
-    // Insecure pages may not expose mediaDevices.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- insecure pages may omit it
     if (navigator.mediaDevices) {
       supportedConstraints = navigator.mediaDevices.getSupportedConstraints();
       enumerateDevices = await navigator.mediaDevices.enumerateDevices();

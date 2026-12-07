@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/html";
+import type { Meta, StoryObj } from "storybook-html-rsbuild";
 
 import type { PartialVideomailClientOptions } from "../types/options";
 import { createStoryClient } from "./util/storyLifecycle";

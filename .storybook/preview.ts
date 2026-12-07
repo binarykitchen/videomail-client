@@ -1,6 +1,6 @@
-import type { Preview } from "@storybook/html";
 import { setupWorker } from "msw/browser";
 import { mswLoader } from "msw-storybook-addon/csf3";
+import type { Preview } from "storybook-html-rsbuild";
 
 import { unloadStoryClients } from "../src/stories/util/storyLifecycle";
 

@@ -62,6 +62,8 @@ class ScreenWakeLock {
     this.requesting = true;
 
     try {
+      // Only iOS 16.4 and newer have it, so keep() asks canRequestWakeLock() first.
+      // eslint-disable-next-line compat/compat -- guarded, see above
       const sentinel = await navigator.wakeLock.request("screen");
 
       // The take ended while the browser was still deciding, so let go right away.

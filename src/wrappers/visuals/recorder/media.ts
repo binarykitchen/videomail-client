@@ -337,7 +337,7 @@ abstract class RecorderMedia extends RecorderConnection {
     try {
       // lib.dom types this as always present, but browsers can omit it outside secure
       // contexts. TypeScript cannot model that runtime restriction, so keep this guard.
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- see above
       if (!navigator.mediaDevices) {
         throw new Error("No media devices are available.");
       }

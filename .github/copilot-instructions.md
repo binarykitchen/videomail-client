@@ -87,7 +87,9 @@ We also use [Chromatic](https://www.chromatic.com) to catch visual changes betwe
 
 Run `npm run quality` before handover. It runs the unit tests, Prettier, ESLint, the type check and the dependency audit. CI runs the same checks, plus the production build with its package check, and Chromatic.
 
-`npm run prettier` doesn't cover Markdown. VS Code formats it with Prettier on save; check edited Markdown with `node_modules/.bin/prettier --check <file>`.
+`npm run prettier` checks every file Prettier knows, Markdown included. Stylus isn't one of them: its only plugin, `prettier-plugin-stylus`, last saw a release in 2023.
+
+ESLint also checks browser APIs against the runtime floor with `eslint-plugin-compat`, HTML written into the DOM with `eslint-plugin-no-unsanitized`, and stories with `eslint-plugin-storybook`. Every `eslint-disable` comment needs a reason after `--`.
 
 ## Accessibility
 

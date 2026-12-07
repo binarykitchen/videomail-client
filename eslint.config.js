@@ -1,15 +1,18 @@
 // @ts-check
 
 import js from "@eslint/js";
+import eslintComments from "@eslint-community/eslint-plugin-eslint-comments/configs";
 import vitest from "@vitest/eslint-plugin";
 import { defineConfig, globalIgnores } from "eslint/config";
+import eslintCompat from "eslint-plugin-compat";
 import eslintDeMorgan from "eslint-plugin-de-morgan";
 import eslintDepend from "eslint-plugin-depend";
 import eslintImportX from "eslint-plugin-import-x";
+import eslintNoUnsanitized from "eslint-plugin-no-unsanitized";
 import eslintPackageJson from "eslint-plugin-package-json";
 import eslintRegexpPlugin from "eslint-plugin-regexp";
 import eslintSimpleImportSort from "eslint-plugin-simple-import-sort";
-// import eslintStorybook from "eslint-plugin-storybook";
+import eslintStorybook from "eslint-plugin-storybook";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
@@ -18,6 +21,7 @@ import tseslint from "typescript-eslint";
 
 const CLIENT_ONLY_FILES = "./src/**/*.{js,ts}";
 const TEST_ONLY_FILES = "./src/**/__tests__/**";
+const STORY_FILES = "./src/stories/**";
 const STORYBOOK_FILES = "./.storybook/**/*.{js,ts}";
 
 const ALL_FILES = [
@@ -28,6 +32,34 @@ const ALL_FILES = [
   // Scripts
   "./etc/**/*.{js,ts}",
 ];
+
+/*
+ * The runtime floor from the README's browser compatibility section 📱
+ *
+ * Higher than BROWSER_TARGETS in rslib.config.ts, the syntax floor, as nothing polyfills
+ * runtime APIs. iOS Safari counts on its own: every iPhone browser and our iOS app run on
+ * its WebKit. Guarded APIs need an eslint-disable comment saying where the guard is.
+ *
+ * This catches Web APIs, like navigator.wakeLock. Built-ins, like Object.groupBy, are
+ * up to TypeScript's ES2022 library in tsconfig.build.json.
+ */
+const RUNTIME_BROWSERS = [
+  "chrome >= 93",
+  "edge >= 93",
+  "firefox >= 92",
+  "safari >= 15.4",
+  "ios_saf >= 15.4",
+  "and_chr >= 93",
+];
+
+/*
+ * eslint-plugin-storybook's own types add `files?: undefined` and `plugins?: undefined`
+ * to its configs. ESLint takes them, but exactOptionalPropertyTypes doesn't, so they get
+ * ESLint's own config type.
+ */
+const STORYBOOK_CONFIGS = /** @type {import("eslint").Linter.Config[]} */ (
+  /** @type {unknown} */ (eslintStorybook.configs["flat/recommended"])
+);
 
 /*
   ESLint plugins have different config shapes. Use npm run lint:inspect to see what applies.
@@ -41,11 +73,47 @@ export default defineConfig([
     "coverage",
     ".storybook/public/mockServiceWorker.js",
   ]),
+  {
+    name: "stale eslint-disable and inline config comments",
+    linterOptions: {
+      reportUnusedDisableDirectives: "error",
+      reportUnusedInlineConfigs: "error",
+    },
+  },
   eslintDeMorgan.configs.recommended,
   eslintPackageJson.configs.recommended,
   eslintRegexpPlugin.configs["flat/recommended"],
   eslintImportX.flatConfigs.recommended,
-  // ...eslintStorybook.configs["flat/recommended"],
+  ...STORYBOOK_CONFIGS,
+  {
+    name: "eslint-disable comments explain themselves",
+    ...eslintComments.recommended,
+    rules: {
+      ...eslintComments.recommended.rules,
+      "@eslint-community/eslint-comments/require-description": "error",
+    },
+  },
+  {
+    name: "browser support of the library's code",
+    ...eslintCompat.configs["flat/recommended"],
+    files: [CLIENT_ONLY_FILES],
+    // Tests run in Node, and stories don't ship with the package.
+    ignores: [TEST_ONLY_FILES, STORY_FILES],
+    settings: {
+      browsers: RUNTIME_BROWSERS,
+    },
+  },
+  {
+    name: "unsanitised HTML in DOM sinks",
+    ...eslintNoUnsanitized.configs.recommended,
+    files: [CLIENT_ONLY_FILES],
+    ignores: [TEST_ONLY_FILES],
+    rules: {
+      "no-unsanitized/method": "error",
+      // DOMPurify, imported as purify, is our sanitiser, see Container.submitAll().
+      "no-unsanitized/property": ["error", { escape: { methods: ["purify.sanitize"] } }],
+    },
+  },
   {
     name: "global eslint rules for all source files",
     ...js.configs.all,

@@ -84,8 +84,8 @@ class VideomailError extends HTTPVideomailError {
 
     this.screen = [screen.width, screen.height, screen.colorDepth].join("×");
 
-    // Needed for unit tests
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    // Safari before 16.4 has no screen.orientation, and neither has jsdom for our tests.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- see above
     if (screen.orientation) {
       this.orientation = screen.orientation.type;
     }

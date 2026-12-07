@@ -1,8 +1,7 @@
-/// <reference types="vitest/config" />
-
 // Configure Vitest (https://vitest.dev/config/)
 
-import { defineConfig } from "vite";
+// From vitest, not vite: vite is only vitest's own dependency, not one of ours (knip).
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
