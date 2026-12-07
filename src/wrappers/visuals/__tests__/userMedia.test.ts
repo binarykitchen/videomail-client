@@ -420,6 +420,82 @@ describe("UserMedia", () => {
     expect(ready).toHaveBeenCalledExactlyOnceWith();
   });
 
+  describe("when the camera never shows a picture", () => {
+    // A camera that got attached, but whose playing and metadata events never come.
+    function attachSilentCamera(hidden = false) {
+      vi.useFakeTimers();
+      const fixture = createMediaFixture();
+      const hiddenGetter = vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+      const play = vi.spyOn(fixture.videoElement, "play").mockResolvedValue();
+      fixture.userMedia.init(
+        fixture.stream,
+        fixture.ready,
+        fixture.onAudio,
+        fixture.failed,
+      );
+
+      return { ...fixture, hiddenGetter, play };
+    }
+
+    // People used to be stuck on "Loading webcam …" for good, without a report.
+    it("gives up after the deadline and lets go of the camera", () => {
+      const { failed, videoTrack } = attachSilentCamera();
+
+      vi.advanceTimersByTime(20_000);
+
+      expect({
+        failures: failed.mock.calls.map(([err]) => (err as Error).message),
+        stops: videoTrack.stop.mock.calls.length,
+      }).toEqual({ failures: ["Camera did not start"], stops: 1 });
+    });
+
+    it("keeps waiting while the page is hidden", () => {
+      const { failed } = attachSilentCamera(true);
+
+      vi.advanceTimersByTime(60_000);
+
+      expect(failed).not.toHaveBeenCalled();
+    });
+
+    // iOS interrupts a starting camera when people switch apps, and nothing resumed it.
+    it("tries playback again with a fresh deadline once people are back", () => {
+      const { emitter, failed, hiddenGetter, play } = attachSilentCamera(true);
+      vi.advanceTimersByTime(30_000);
+      hiddenGetter.mockReturnValue(false);
+
+      emitter.emit("VISIBLE");
+      vi.advanceTimersByTime(19_000);
+
+      expect({
+        plays: play.mock.calls.length,
+        failures: failed.mock.calls.length,
+      }).toEqual({ plays: 2, failures: 0 });
+    });
+
+    it("needs no deadline once the camera is ready", () => {
+      const { failed, videoElement } = attachSilentCamera();
+      videoElement.dispatchEvent(new Event("loadedmetadata"));
+      videoElement.dispatchEvent(new Event("playing"));
+
+      vi.advanceTimersByTime(60_000);
+
+      expect(failed).not.toHaveBeenCalled();
+    });
+
+    // Its own error says it all. A second one, 20 seconds later, only buried it.
+    it("raises no second error once the camera turned out to be busy", () => {
+      const { failed, media, videoElement } = attachSilentCamera();
+      media.active = false;
+      videoElement.dispatchEvent(new Event("playing"));
+
+      vi.advanceTimersByTime(60_000);
+
+      expect(failed.mock.calls.map(([err]) => (err as Error).message)).toEqual([
+        "Already busy",
+      ]);
+    });
+  });
+
   it("asks the recorder to recover a frozen iOS preview", () => {
     const { recoverCameraAfterStall } = startIOSPreview();
 

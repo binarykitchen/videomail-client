@@ -15,6 +15,7 @@ import type { DespotEmitter } from "../../util/Despot";
 import Despot from "../../util/Despot";
 import createError from "../../util/error/createError";
 import createNoAccessError from "../../util/error/createNoAccessError";
+import VideomailError from "../../util/error/VideomailError";
 import isHidden from "../../util/html/isHidden";
 import { isAudioEnabled } from "../../util/options/audio";
 import pretty from "../../util/string/pretty";
@@ -29,6 +30,14 @@ const EVENT_ASCII = "|—O—|";
  * answers, e.g. with a camera that hangs, still ends in an error and a report then.
  */
 const MAX_CAMERA_PROMPT_WAIT_MS = 120_000;
+
+/*
+ * How long a camera may take to show its first picture once access is granted ⏱️
+ *
+ * Cameras start within a second or two. Without a deadline, an interrupted start left
+ * people on "Loading webcam …" for good: no error, no report and no way out.
+ */
+const CAMERA_START_TIMEOUT_MS = 20_000;
 
 // An ended, disabled or muted track can sit inside an active stream without delivering media.
 function isLiveTrack(track: MediaStreamTrack) {
@@ -74,6 +83,8 @@ class UserMedia extends Despot {
   private initializationId = 0;
   private acquisitionId = 0;
   private readonly acquisitionTimeout = new Timeout();
+  private readonly cameraStartTimeout = new Timeout();
+  private stopWatchingCameraStart?: (() => void) | undefined;
 
   private readonly outputEvent = (e: Event) => {
     this.logEvent(e.type, { readyState: this.rawVisualUserMedia?.readyState });
@@ -387,6 +398,38 @@ class UserMedia extends Despot {
     });
   }
 
+  /*
+   * Gives a starting camera CAMERA_START_TIMEOUT_MS to show its picture 📸
+   *
+   * Hidden pages may not play at all, so the deadline only ends on a visible page. Coming
+   * back tries playback again, with a fresh deadline: iOS interrupts a camera that's just
+   * starting when people switch apps, and nothing used to resume it.
+   */
+  private watchCameraStart(retryPlayback: () => void, onTimeout: () => void) {
+    this.stopWatchingCameraStart?.();
+
+    const startDeadline = () => {
+      this.cameraStartTimeout.start(() => {
+        if (!document.hidden) {
+          onTimeout();
+        }
+      }, CAMERA_START_TIMEOUT_MS);
+    };
+
+    const stopWatchingVisibility = this.on("VISIBLE", () => {
+      retryPlayback();
+      startDeadline();
+    });
+
+    startDeadline();
+
+    this.stopWatchingCameraStart = () => {
+      this.cameraStartTimeout.clear();
+      stopWatchingVisibility();
+      this.stopWatchingCameraStart = undefined;
+    };
+  }
+
   public init(
     localMediaStream: MediaStream,
     videoCallback: () => void,
@@ -430,6 +473,8 @@ class UserMedia extends Despot {
     this.clearInitializationListeners = () => {
       this.rawVisualUserMedia?.removeEventListener("playing", onPlaying);
       this.rawVisualUserMedia?.removeEventListener("loadedmetadata", onLoadedMetaData);
+      // Ready, stopped or replaced: this camera's start needs no deadline any more.
+      this.stopWatchingCameraStart?.();
       this.clearInitializationListeners = undefined;
     };
 
@@ -561,6 +606,8 @@ class UserMedia extends Despot {
         this.rawVisualUserMedia?.removeEventListener("playing", onPlaying);
 
         if (!this.isCameraAvailable()) {
+          // This camera can't get ready any more, so its listeners and deadline go, too.
+          this.clearInitializationListeners?.();
           endedEarlyCallback(
             createError({
               message: "Already busy",
@@ -640,6 +687,29 @@ class UserMedia extends Despot {
       this.setVisualStream(localMediaStream);
 
       play();
+
+      this.watchCameraStart(play, () => {
+        if (!this.isCurrentInitialization(initializationId)) {
+          return;
+        }
+
+        unloadAllEventListeners();
+        // Nobody will see this camera's picture, so let go of it. Paused takes keep their state.
+        this.stop(undefined, {
+          preserveRecordingState: Boolean(
+            params?.switchingFacingMode || params?.recovering,
+          ),
+        });
+        endedEarlyCallback(
+          createError({
+            message: "Camera did not start",
+            explanation:
+              "Your camera didn't show a picture in time. Please check that no other app is using it, then try again.",
+            options: this.options,
+            classList: [VideomailError.WEBCAM_PROBLEM],
+          }),
+        );
+      });
     } catch (exc) {
       unloadAllEventListeners();
       endedEarlyCallback(exc);

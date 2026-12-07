@@ -233,6 +233,8 @@ An active take stays paused after that restart. A second stall shows the retryab
 
 Background and offscreen previews are not treated as frozen. Camera initialisation waits for actual playback and does not reload an attached live stream.
 
+A camera gets 20 seconds to show its first picture once access is granted, counted while the page is visible. Coming back to the page tries playback again, with fresh time. A camera that still shows nothing gets released, and an `ERROR` says "Camera did not start" instead of leaving people on "Loading webcam …". During recovery, that's a `CAMERA_RECOVERY_FAILED` people can retry.
+
 From the countdown until the preview arrives, pauses included, the client asks the browser to keep the screen awake with the [Screen Wake Lock API](https://developer.mozilla.org/docs/Web/API/Screen_Wake_Lock_API). Signers keep their hands busy, and a phone that locks itself would pause the take. Browsers only grant the first lock to a tap, such as Record, and iOS supports it from 18.4. Native apps on older iOS can keep the screen on themselves between `COUNTDOWN` and `PREVIEW`. 🔆
 
 Recovery cannot reconnect a lost recording WebSocket or keep a take after the app process ends. iOS suspends apps soon after they go to the background, and their socket often closes with it, which loses the take. Remind people to stay in your app until their videomail is sent, for example with `text.pausedHint`. Test the camera and microphone on physical devices, too.
