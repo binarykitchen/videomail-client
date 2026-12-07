@@ -111,6 +111,17 @@ const options: VideomailClientOptions = {
     recordingLimitNear: "Recording is nearly full. It will stop automatically.",
     audioOff: "Audio off",
     audioOn: "Audio on",
+    /*
+     * Notices while connecting and loading the camera 📶 Like sending and encoding, the
+     * ones in progress get " …" appended. Apps may prefer saying "camera" over "webcam".
+     */
+    connecting: "Connecting",
+    connected: "Connected",
+    disconnected: "Disconnected",
+    loadingCamera: "Loading webcam",
+    waitingForCamera: "Waiting for camera access",
+    waitingForCameraHint: "Please choose Allow when you're asked for camera access.",
+    unloading: "Unloading",
     buttons: {
       record: "Record video",
       recordAgain: "Record again",
@@ -119,6 +130,8 @@ const options: VideomailClientOptions = {
       preview: "Preview",
       // Accessible name of the ⤾ button on mobile devices.
       switchCamera: "Switch camera",
+      // Only for a Submit button we create. Host form buttons keep their own label.
+      submit: "Submit",
     },
   },
 

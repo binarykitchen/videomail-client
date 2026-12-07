@@ -86,7 +86,7 @@ class Buttons extends Despot {
       if (!this.submitButton) {
         this.submitButton = getOrCreateButton(buttonsElement, {
           className: selectors.submitButtonClass,
-          text: "Submit",
+          text: text.buttons.submit,
           sharedClass: selectors.buttonClass,
           show: true,
           id: selectors.submitButtonId,

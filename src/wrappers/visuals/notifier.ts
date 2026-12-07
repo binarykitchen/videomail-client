@@ -92,19 +92,18 @@ class Notifier extends Despot {
   }
 
   private onConnecting() {
-    this.notify("Connecting …");
+    this.notify(`${this.options.text.connecting} …`);
   }
 
   private onLoadingUserMedia() {
-    this.notify("Loading webcam …");
+    this.notify(`${this.options.text.loadingCamera} …`);
   }
 
   // Not an error: the camera request still waits for the answer, see UserMedia.acquire().
   private onWaitingForWebcamPermission() {
-    this.notify(
-      "Waiting for camera access …",
-      "Please choose Allow when you're asked for camera access.",
-    );
+    const { waitingForCamera, waitingForCameraHint } = this.options.text;
+
+    this.notify(`${waitingForCamera} …`, waitingForCameraHint);
   }
 
   /*
@@ -204,15 +203,15 @@ class Notifier extends Despot {
     });
 
     this.on("UNLOADING", () => {
-      this.notify("Unloading …");
+      this.notify(`${this.options.text.unloading} …`);
     });
 
     this.on("DISCONNECTED", () => {
-      this.notify("Disconnected");
+      this.notify(this.options.text.disconnected);
     });
 
     this.on("CONNECTED", () => {
-      this.notify("Connected");
+      this.notify(this.options.text.connected);
 
       if (this.options.loadUserMediaOnRecord) {
         this.hide();

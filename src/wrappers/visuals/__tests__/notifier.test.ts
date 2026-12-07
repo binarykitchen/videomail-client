@@ -27,7 +27,9 @@ function emit(
   notifier: Notifier,
   eventName:
     | "BEGIN_VIDEO_ENCODING"
+    | "CONNECTED"
     | "CONNECTING"
+    | "LOADING_USER_MEDIA"
     | "PROGRESS"
     | "STOPPING"
     | "USER_MEDIA_READY"
@@ -237,6 +239,40 @@ describe("Notifier", () => {
     emit(notifier, "CONNECTING");
 
     expect(element.querySelector(".notifierMessage")?.textContent).toBe("Connecting …");
+  });
+
+  // Sites for Deaf communities elsewhere translate them, and apps may say "camera".
+  it.each([
+    { eventName: "CONNECTING", text: { connecting: "Verbinde" }, message: "Verbinde …" },
+    {
+      eventName: "LOADING_USER_MEDIA",
+      text: { loadingCamera: "Loading camera" },
+      message: "Loading camera …",
+    },
+    { eventName: "CONNECTED", text: { connected: "Verbunden" }, message: "Verbunden" },
+  ] as const)(
+    "shows the configured text on $eventName",
+    ({ eventName, text, message }) => {
+      const { element, notifier, options } = createFixture();
+      Object.assign(options.text, text);
+      notifier.build();
+
+      emit(notifier, eventName);
+
+      expect(element.querySelector(".notifierMessage")?.textContent).toBe(message);
+    },
+  );
+
+  it("explains the camera prompt in the configured words", () => {
+    const { element, notifier, options } = createFixture();
+    options.text.waitingForCameraHint = "Bitte tippe auf Erlauben.";
+    notifier.build();
+
+    emit(notifier, "WAITING_FOR_WEBCAM_PERMISSION");
+
+    expect(element.querySelector(".explanation")?.textContent).toBe(
+      "Bitte tippe auf Erlauben.",
+    );
   });
 
   it("explains in plain text that the recording limit was reached", () => {

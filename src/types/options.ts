@@ -97,6 +97,13 @@ export interface VideomailClientOptions {
     recordingLimitNear: string;
     audioOff: string;
     audioOn: string;
+    connecting: string;
+    connected: string;
+    disconnected: string;
+    loadingCamera: string;
+    waitingForCamera: string;
+    waitingForCameraHint: string;
+    unloading: string;
     buttons: {
       record: string;
       recordAgain: string;
@@ -104,6 +111,7 @@ export interface VideomailClientOptions {
       pause: string;
       preview: string;
       switchCamera: string;
+      submit: string;
     };
   };
 

@@ -116,6 +116,16 @@ describe("Buttons", () => {
     expect(element.querySelectorAll("button")).toHaveLength(6);
   });
 
+  it("labels a Submit button of its own with the configured text", () => {
+    const { buttons, element } = createFixture({
+      text: { buttons: { submit: "Senden" } },
+    });
+
+    buttons.build();
+
+    expect(element.querySelector(".submit")?.textContent).toBe("Senden");
+  });
+
   it("builds controls without moving a nested host submit button", () => {
     const { buttons, element, options } = createFixture({ audio: { switch: true } });
     const controls = document.createElement("div");
