@@ -4,15 +4,15 @@ import { pluginStylus } from "@rsbuild/plugin-stylus";
 import { RsdoctorRspackPlugin } from "@rsdoctor/rspack-plugin";
 import { defineConfig } from "@rslib/core";
 
-import { NodeEnvType } from "./src/types/env.ts";
-import isProduction from "./src/util/env/isProduction.ts";
+import isProduction from "./etc/env/isProduction.ts";
+import { NodeEnvType } from "./etc/env/NodeEnvType.ts";
 
 const rootDir = process.cwd();
 
 const resolvePath = (relativePath: string) => path.resolve(rootDir, relativePath);
 
 const srcDir = resolvePath("src");
-const tsConfig = resolvePath("tsconfig.build.json");
+const tsConfig = resolvePath("tsconfig.build.jsonc");
 const tsEntry = resolvePath(path.join(srcDir, "index.ts"));
 
 /*

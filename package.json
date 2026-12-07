@@ -63,7 +63,7 @@
     "storybook": "cross-env BROWSER=chromium storybook dev --open -p 8443 -h localhost --https --ssl-cert ./etc/ssl-certs/localhost.crt --ssl-key ./etc/ssl-certs/localhost.key",
     "test": "vitest --watch=false",
     "test:coverage": "vitest --watch=false --coverage",
-    "types": "tsc --noEmit",
+    "types": "tsc --noEmit && tsc --noEmit -p tsconfig.build.jsonc",
     "types:config": "tsc --showConfig"
   },
   "dependencies": {

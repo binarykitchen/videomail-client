@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/**/__tests__/**", "src/stories/**"],
+  "compilerOptions": {
+    "rootDir": "src",
+    "noEmit": false,
+
+    // Browser code only: Node's process or Buffer would need polyfills in every bundle.
+    "types": [],
+
+    // iOS 15.4 is our runtime floor, see the README's browser compatibility section. Its
+    // ES2022 keeps newer built-ins, e.g. Array.prototype.findLast, from crashing iPhones.
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  }
+}

@@ -1,5 +1,5 @@
-import { NodeEnvType } from "../../types/env.ts";
 import getNodeEnv from "./getNodeEnv.ts";
+import { NodeEnvType } from "./NodeEnvType.ts";
 
 function isProduction() {
   return getNodeEnv() === NodeEnvType.PRODUCTION;

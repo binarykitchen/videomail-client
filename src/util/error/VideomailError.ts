@@ -10,6 +10,20 @@ export interface ErrData extends ErrorOptions {
   err?: Error | undefined;
 }
 
+// V8's own extra, in Chrome but not in Safari or Firefox, so browser types don't know it.
+interface StackCapturingErrorConstructor extends ErrorConstructor {
+  captureStackTrace: (target: object, constructorOpt?: unknown) => void;
+}
+
+function canCaptureStackTrace(
+  errorConstructor: ErrorConstructor,
+): errorConstructor is StackCapturingErrorConstructor {
+  return (
+    "captureStackTrace" in errorConstructor &&
+    typeof errorConstructor.captureStackTrace === "function"
+  );
+}
+
 class VideomailError extends HTTPVideomailError {
   public readonly title = "Error from videomail-client npm package";
   public readonly location = window.location.href;
@@ -81,8 +95,7 @@ class VideomailError extends HTTPVideomailError {
     const stackTarget = errData?.cause ?? errData?.err;
 
     if (stackTarget) {
-      // captureStackTrace is a V8 feature, not available in every browser.
-      if ("captureStackTrace" in Error) {
+      if (canCaptureStackTrace(Error)) {
         Error.captureStackTrace(stackTarget, VideomailError);
       }
     }

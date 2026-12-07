@@ -24,7 +24,7 @@ Consult the root README when its usage, API, or browser compatibility details ar
 
 - The project runs on Node.js; the version is specified in `.nvmrc`. `devEngines` in `package.json` warns contributors on other Node or npm versions. Unlike `engines`, it isn't checked when apps install this package. Both GitHub workflows use the same [setup action](./actions/setup-toolchain/action.yml) to read `.nvmrc` and install a pinned npm version within the `devEngines` range.
 - The package is framework-neutral and uses standard browser APIs rather than React.
-- Browser code uses Web APIs only, such as `Uint8Array`, `TextEncoder` and the Page Visibility API. Node built-ins like `Buffer` or `process` would need polyfills in every bundle, so the builds have none.
+- Browser code uses Web APIs only, such as `Uint8Array`, `TextEncoder` and the Page Visibility API. Node built-ins like `Buffer` or `process` would need polyfills in every bundle, so the builds have none. `npm run types` enforces it: `tsconfig.build.jsonc` checks the library without Node's types, against the ES2022 built-ins of iOS 15.4, our runtime floor. Node-only build helpers live in `etc`.
 - HTTP requests use the browser's native `fetch`, only in `src/api/http/request`. Expose fetch's status and headers alongside the parsed body and text. Reject non-2xx replies while keeping the server's error details.
 - Recording captures webcam frames and streams them to [Videomail](https://www.videomail.io) over WebSocket. Videomail compiles the frames into a video for email.
 - Most source code is written in TypeScript. `noImplicitAny` is still off and ESLint allows `any`, so tooling won't flag new `any` types. Avoid them anyway.
