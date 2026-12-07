@@ -2562,6 +2562,9 @@ describe("Recorder", () => {
     vi.useFakeTimers();
     const { options, recorder } = createFixture();
     options.reportErrors = false;
+    const logError = vi
+      .spyOn(options.logger, "error")
+      .mockImplementation(() => undefined);
     const sockets = stubWebSockets();
     const internals = recorder as unknown as RecorderInternals;
     const reported = vi.fn();
@@ -2571,8 +2574,11 @@ describe("Recorder", () => {
 
     sockets[0]?.receive("null");
 
-    expect(reported).toHaveBeenCalledWith({
-      err: expect.objectContaining({ message: "Invalid server command" }),
+    expect({ errors: reported.mock.calls, logs: logError.mock.calls }).toEqual({
+      errors: [[{ err: expect.objectContaining({ message: "Invalid server command" }) }]],
+      logs: [
+        ["Failed to parse command: TypeError: The server message has no command name."],
+      ],
     });
     internals.closeIdleConnection("test-cleanup");
   });

@@ -7,9 +7,24 @@ vi.mock("../util/isAutomatedUserAgent", () => ({
 }));
 
 describe("Client", () => {
+  const CRAWLER_ERROR =
+    "VideomailError: Automated crawler: recording is switched off in this browser";
   const mock = {
     onHide() {},
   };
+
+  // The crawler stub keeps real sockets closed but logs an expected error.
+  beforeEach(() => {
+    const logError = console.error.bind(console);
+    vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      const [message] = args;
+      if (typeof message === "string" && message.split("\n", 1)[0] === CRAWLER_ERROR) {
+        return;
+      }
+
+      logError(...args);
+    });
+  });
 
   afterEach(() => {
     vi.restoreAllMocks();
