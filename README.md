@@ -282,7 +282,7 @@ Stops the webcam, closes the active WebSocket connection, and removes all intern
 
 ### videomailClient.isDirty()
 
-Returns `true` when a recorded video has not been submitted. Use it to warn users before they leave an unsent recording:
+Returns `true` when a recorded video has not been submitted: from the moment a take starts recording, through pauses and encoding, until its preview is sent. Use it to warn users before they leave an unsent recording, in `beforeunload` or in your app's own navigation:
 
 ```ts
 window.addEventListener("beforeunload", (event) => {

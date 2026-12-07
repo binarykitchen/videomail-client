@@ -19,7 +19,10 @@ interface ContainerInternals {
     recordOrStop: () => void;
     record: () => void;
     show: () => void;
-    getRecorder: () => { recoverConnection: () => void };
+    getRecorder: () => {
+      recoverConnection: () => void;
+      hasTakeInProgress: () => boolean;
+    };
     getRecordingDimensions: () => { width: number; height: number } | undefined;
     getRecorderWidth: (responsive: boolean) => { unit: string; value: number };
     getRecorderHeight: (responsive: boolean) => { unit: string; value: number };
@@ -1092,6 +1095,37 @@ describe("Container", () => {
 
         expect(reconnect).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe("isDirty()", () => {
+    // A built recorder inside a host form, as isDirty() only matters with a form to send.
+    function buildFormContainer() {
+      document.body.innerHTML = `<form><div id="videomail-target"></div></form>`;
+      const container = new Container(
+        mergeWithDefaultOptions({ selectors: { containerId: "videomail-target" } }),
+      );
+      container.build();
+      visibilityContainers.add(container);
+
+      return container;
+    }
+
+    it("stays clean while nothing got recorded", () => {
+      const container = buildFormContainer();
+
+      expect(container.isDirty()).toBe(false);
+    });
+
+    // Recording, or encoding after Stop: leaving now would lose the take.
+    it("counts a take that is still in progress", () => {
+      const container = buildFormContainer();
+      vi.spyOn(
+        getInternals(container).visuals.getRecorder(),
+        "hasTakeInProgress",
+      ).mockReturnValue(true);
+
+      expect(container.isDirty()).toBe(true);
     });
   });
 });

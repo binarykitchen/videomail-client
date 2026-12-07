@@ -934,12 +934,20 @@ class Container extends Despot {
         isDirty = false;
       } else if (this.submitted) {
         isDirty = false;
-      } else if (this.isReplayShown() || this.isPaused()) {
+      } else if (this.hasUnsentTake()) {
         isDirty = true;
       }
     }
 
     return isDirty;
+  }
+
+  /*
+   * Everything people would lose by leaving 🛟 Only previews and pauses used to count,
+   * so leaving mid-take or while it was encoding lost a whole signed message unwarned.
+   */
+  private hasUnsentTake() {
+    return this.isReplayShown() || this.isPaused() || this.visuals.hasTakeInProgress();
   }
 
   public getReplay() {

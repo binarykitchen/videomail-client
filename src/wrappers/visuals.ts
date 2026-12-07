@@ -179,9 +179,14 @@ class Visuals extends Despot {
     }
   }
 
+  // From Record until the server's preview arrives, pauses and encoding included.
+  public hasTakeInProgress() {
+    return this.recorder.hasTakeInProgress();
+  }
+
   // From the countdown until the server's preview arrives, a take can still get lost.
   private shouldKeepScreenAwake() {
-    return Boolean(this.isCountingDown()) || this.recorder.hasTakeInProgress();
+    return Boolean(this.isCountingDown()) || this.hasTakeInProgress();
   }
 
   private updateScreenWakeLock() {
