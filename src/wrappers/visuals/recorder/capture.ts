@@ -33,6 +33,35 @@ const FRAME_RATE_LOG_INTERVAL = 30;
 // changes once a second, so a quarter of that keeps it on time.
 const UPLOAD_WAIT_TICK_MS = 250;
 
+/*
+ * How long frames may come back without a picture before the take pauses ⏳ The same
+ * three seconds a frozen camera preview gets, see watchCameraPlayback.ts. Signing in
+ * that time is lost, but a fresh canvas usually ends the gap after one frame.
+ */
+const MISSING_PICTURE_TIMEOUT_MS = 3000;
+
+/*
+ * No image type gave this frame a picture. Holds the last exception, in case a type
+ * threw rather than handing back null.
+ */
+interface MissingPicture {
+  lastError: unknown;
+}
+
+// Frames in a row without a picture, and when the first of them came back.
+interface PictureLoss {
+  sinceMs: number;
+  frames: number;
+}
+
+// Whether the page was in view and focused. Reports then tell if something covered it.
+function getPageState() {
+  return {
+    visibilityState: document.visibilityState,
+    hasFocus: document.hasFocus(),
+  };
+}
+
 // The parts of our FrameLoop the recorder uses, so tests can stand in for it.
 export type RecorderLoop = Pick<
   FrameLoop,
@@ -84,6 +113,9 @@ abstract class RecorderCapture extends RecorderMedia {
 
   // How long the type at firstEncodableImageTypeIndex takes to encode, on average.
   private encodeTiming?: EncodeTiming | undefined;
+
+  // Unset while pictures come through, see handleMissingPicture().
+  private pictureLoss?: PictureLoss | undefined;
 
   // Ticks the record timer while no frames come, see tickTimerWhileWaitingForUpload().
   private uploadWaitTicker?: number | undefined;
@@ -533,6 +565,7 @@ abstract class RecorderCapture extends RecorderMedia {
   public override reset() {
     this.captureGeneration++;
     this.stopAfterFrameEncoding = false;
+    this.pictureLoss = undefined;
     // A reset ends a take asked for, too. RESETTING puts the controls back already.
     this.takeRequested = false;
     this.stopTimeout.clear();
@@ -614,6 +647,8 @@ abstract class RecorderCapture extends RecorderMedia {
 
     this.userMedia.resume();
     this.recordingStartedAtMs ??= performance.now();
+    // Time without a picture starts afresh, rather than counting the pause.
+    this.pictureLoss = undefined;
     if (!this.streamBackpressured) {
       loop.start();
     } else {
@@ -657,22 +692,33 @@ abstract class RecorderCapture extends RecorderMedia {
     // Not 0: types this browser already failed to encode aren't worth another try.
     typeIndex = this.firstEncodableImageTypeIndex,
     lastError?: unknown,
-  ): Promise<Blob | undefined> {
+  ): Promise<Blob | MissingPicture | undefined> {
     if (generation !== this.captureGeneration) {
       return undefined;
     }
 
     const imageType = this.options.image.types[typeIndex];
 
+    /*
+     * No type gave a picture, and that's rarely about formats 🖼️ Once iOS 27 lost the
+     * canvas' backing store, toBlob() hands back null for JPEG and WebP alike, yet every
+     * such frame failed with "could not encode a frame as image/jpeg or image/webp". See
+     * handleMissingPicture() for what happens now.
+     */
     if (imageType === undefined) {
-      throw createError({
-        message: "Failed to extract webcam data.",
-        explanation: `The browser could not encode a frame as ${this.options.image.types
-          .map((type) => `image/${type}`)
-          .join(" or ")}.`,
-        options: this.options,
-        exc: lastError,
-      });
+      // Unless every type answered with another format, e.g. image/webp alone on Safari.
+      if (this.firstEncodableImageTypeIndex >= this.options.image.types.length) {
+        throw createError({
+          message: "Failed to extract webcam data.",
+          explanation: `The browser could not encode a frame as ${this.options.image.types
+            .map((type) => `image/${type}`)
+            .join(" or ")}.`,
+          options: this.options,
+          exc: lastError,
+        });
+      }
+
+      return { lastError };
     }
 
     const mimeType = `image/${imageType}`;
@@ -774,20 +820,28 @@ abstract class RecorderCapture extends RecorderMedia {
     generation: number,
   ) {
     try {
-      const blob = await this.getFrameBlob(canvas, generation);
+      const picture = await this.getFrameBlob(canvas, generation);
 
-      if (!blob) {
+      if (!picture) {
         return;
       }
 
+      // Not a Blob: no image type gave this frame a picture.
+      if ("lastError" in picture) {
+        this.handleMissingPicture(frameNumber, picture.lastError);
+        return;
+      }
+
+      this.notePictureBack();
+
       // Plain bytes, no Node Buffer: browsers send Uint8Array natively, polyfill-free.
-      const imageBytes = new Uint8Array(await blob.arrayBuffer());
+      const imageBytes = new Uint8Array(await picture.arrayBuffer());
 
       if (generation !== this.captureGeneration) {
         return;
       }
 
-      if (!this.canSendMedia(imageBytes.byteLength, blob.type)) {
+      if (!this.canSendMedia(imageBytes.byteLength, picture.type)) {
         return;
       }
 
@@ -810,6 +864,126 @@ abstract class RecorderCapture extends RecorderMedia {
         this.emit("ERROR", { exc });
       }
     }
+  }
+
+  /*
+   * Drops a frame that came back without a picture 🕳️ Its number goes to the next frame,
+   * as the server expects every number in turn.
+   *
+   * Since iOS 26, a screenshot opens a full-screen preview over the app while the page
+   * stays visible, so auto-pause never kicks in. Meanwhile, iOS 27 can lose the canvas'
+   * backing store, and WebKit only allocates a new one once the canvas changes size. So
+   * every frame after came back empty and emitted an ERROR, up to 18 a second. Apps
+   * buzzing on errors vibrated non-stop 📳
+   *
+   * Now the next frame gets a fresh canvas, which usually brings the picture right back.
+   * Should it stay missing for MISSING_PICTURE_TIMEOUT_MS anyway, the take pauses, once.
+   */
+  private handleMissingPicture(frameNumber: number, lastError: unknown) {
+    if (this.shouldIgnoreMissingPicture()) {
+      return;
+    }
+
+    const nowMs = performance.now();
+    const pictureLoss: PictureLoss = {
+      sinceMs: this.pictureLoss?.sinceMs ?? nowMs,
+      frames: (this.pictureLoss?.frames ?? 0) + 1,
+    };
+
+    this.pictureLoss = pictureLoss;
+
+    // Once per gap: a line for every frame would crowd the rest out of error reports.
+    if (pictureLoss.frames === 1) {
+      this.options.logger.debug(
+        `Recorder: frame ${frameNumber} came back without a picture, trying a fresh canvas ${pretty(getPageState())}`,
+      );
+    }
+
+    this.replaceCanvas();
+
+    if (nowMs - pictureLoss.sinceMs >= MISSING_PICTURE_TIMEOUT_MS) {
+      this.pauseForMissingPicture(pictureLoss, lastError);
+    }
+  }
+
+  /*
+   * Only a running take counts missing pictures. A frame still in flight may come back
+   * empty after Stop, a pause or while the camera recovers, and pausing for it then
+   * would cancel that recovery.
+   */
+  private shouldIgnoreMissingPicture() {
+    return (
+      !this.recordingActive || Boolean(this.isPaused()) || Boolean(this.cameraRecovery)
+    );
+  }
+
+  // The picture's back, so a later gap gets its own time.
+  private notePictureBack() {
+    if (!this.pictureLoss) {
+      return;
+    }
+
+    this.options.logger.debug(
+      `Recorder: the picture is back after ${this.pictureLoss.frames} frame(s) without one`,
+    );
+
+    this.pictureLoss = undefined;
+  }
+
+  /*
+   * Swaps in a fresh canvas, so WebKit allocates a new backing store for the next frame 🆕
+   * It copies the old size, as all frames of a take must match. UserMedia.createCanvas()
+   * would follow the camera, whose picture may have turned since.
+   */
+  private replaceCanvas() {
+    const oldCanvas = this.canvas;
+
+    if (!oldCanvas) {
+      return;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = oldCanvas.width;
+    canvas.height = oldCanvas.height;
+
+    const context = canvas.getContext("2d");
+
+    // Better the old canvas than none: draw() quietly skips frames without a context.
+    if (!context) {
+      return;
+    }
+
+    // Zero pixels let WebKit free the old backing store now, not whenever GC gets to it.
+    oldCanvas.width = oldCanvas.height = 0;
+
+    this.canvas = canvas;
+    this.ctx = context;
+  }
+
+  /*
+   * Fresh canvases didn't bring the picture back, so the take pauses rather than record
+   * nothing ⏸️ Just like a failed camera recovery: one notice and one report, the take
+   * is kept, Resume tries again and Stop keeps what's recorded. An ERROR would block the
+   * recorder instead, or reset the take when the host hides errors.
+   */
+  private pauseForMissingPicture(pictureLoss: PictureLoss, lastError: unknown) {
+    const err = createError({
+      message: "Failed to extract webcam data.",
+      explanation:
+        "Your recording is paused, as the camera picture stopped coming through. Try Resume, or stop to keep the recorded part.",
+      exc: lastError,
+      // For error reports: how long the picture was gone, and whether the page was covered.
+      cause: {
+        framesWithoutPicture: pictureLoss.frames,
+        msWithoutPicture: Math.round(performance.now() - pictureLoss.sinceMs),
+        canvas: `${this.canvas?.width}×${this.canvas?.height}`,
+        ...getPageState(),
+      },
+      options: this.options,
+    });
+
+    this.pause();
+    this.emit("CAMERA_RECOVERY_FAILED", { err });
   }
 
   private startFrameEncoding(canvas: HTMLCanvasElement, frameNumber: number) {
@@ -1053,6 +1227,8 @@ abstract class RecorderCapture extends RecorderMedia {
       this.recordingStartedAtMs = performance.now();
       // A new take compares picture sizes afresh, see logPictureSizeChange().
       this.pictureSize = undefined;
+      // And it gets its own time without a picture, see handleMissingPicture().
+      this.pictureLoss = undefined;
       // Trips to the background during an earlier take don't explain this one's failures.
       this.resetBackgroundTime();
     }

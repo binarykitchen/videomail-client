@@ -23,7 +23,7 @@ export interface VideomailUserMediaReadyParams {
 }
 
 export interface VideomailCameraRecoveryFailedParams {
-  // The error that prevented the replacement camera stream from becoming ready.
+  // Why the camera or its picture didn't come back, e.g. a replacement stream never got ready.
   err: VideomailError;
 }
 

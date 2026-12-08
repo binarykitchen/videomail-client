@@ -1,7 +1,12 @@
 import type { ConnectionPhase } from "../../../api/websockets/RecorderStreamWriter";
 import FakeWebSocket from "../../../api/websockets/stream/__tests__/FakeWebSocket";
 import type { VideomailCommand } from "../../../types/command";
+import type {
+  VideomailCameraRecoveryFailedParams,
+  VideomailErrorParams,
+} from "../../../types/events/params";
 import Browser from "../../../util/browser/Browser";
+import VideomailError from "../../../util/error/VideomailError";
 import mergeWithDefaultOptions from "../../../util/options/mergeWithDefaultOptions";
 import type Visuals from "../../visuals";
 import Recorder from "../recorder";
@@ -187,6 +192,21 @@ function prepareFrameCapture({
   internals.stream = stream;
 
   return { encodings, internals, stream, writes };
+}
+
+// Fresh canvases the recorder swaps in get the same stand-ins as the take's first one.
+function prepareFreshCanvases(
+  { context }: Pick<ReturnType<typeof recordFrames>, "context">,
+  encodings: ReturnType<typeof prepareFrameCapture>["encodings"],
+) {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+    context as unknown as CanvasRenderingContext2D,
+  );
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
+    (callback, type, quality) => {
+      encodings.push({ callback, type, quality });
+    },
+  );
 }
 
 async function flushFrameEncoding() {
@@ -640,6 +660,139 @@ describe("Recorder", () => {
       "image/jpeg",
       "image/webp",
     ]);
+  });
+
+  /*
+   * iOS 27 can lose a canvas' backing store, e.g. behind its full-screen screenshot
+   * preview. Every toBlob() on that canvas then hands back null, whatever the type.
+   */
+  describe("frames without a picture", () => {
+    // A take whose frames all come back without a picture, one per time given to dropFramesAt().
+    function captureWithoutPictures() {
+      vi.useFakeTimers();
+      let nowMs = 0;
+      vi.spyOn(performance, "now").mockImplementation(() => nowMs);
+      const fixture = recordFrames();
+      // One type, so every frame asks toBlob() once.
+      fixture.options.image.types = ["jpeg"];
+      const { recorder, userMedia } = fixture;
+      const { encodings, internals } = prepareFrameCapture(fixture);
+      prepareFreshCanvases(fixture, encodings);
+      vi.spyOn(userMedia, "hasLiveStream").mockReturnValue(true);
+      const notices = vi.fn<(params: VideomailCameraRecoveryFailedParams) => void>();
+      const pauses = vi.fn();
+      const errors = vi.fn();
+      recorder.on("CAMERA_RECOVERY_FAILED", notices);
+      recorder.on("PAUSED", pauses);
+      recorder.on("ERROR", errors);
+
+      async function dropFramesAt(times: number[]) {
+        const [time, ...laterTimes] = times;
+
+        if (time === undefined) {
+          return;
+        }
+
+        nowMs = time;
+        internals.draw(0, 0);
+        encodings.at(-1)?.callback(null);
+        await internals.frameEncoding;
+        await dropFramesAt(laterTimes);
+      }
+
+      return { dropFramesAt, errors, internals, notices, pauses, recorder };
+    }
+
+    it("drops the frame and sends the next one from a fresh canvas", async () => {
+      const fixture = recordFrames();
+      const { canvas, recorder } = fixture;
+      const { encodings, internals, writes } = prepareFrameCapture(fixture);
+      prepareFreshCanvases(fixture, encodings);
+      const errors = vi.fn();
+      recorder.on("ERROR", errors);
+
+      internals.draw(0, 0);
+      encodings[0]?.callback(null);
+      await flushFrameEncoding();
+      encodings[1]?.callback(null);
+      await internals.frameEncoding;
+      const freshCanvas = internals.canvas;
+      internals.draw(0, 0);
+      encodings[2]?.callback(new Blob(["fresh-frame"], { type: "image/webp" }));
+      await internals.frameEncoding;
+
+      expect({
+        errors: errors.mock.calls.length,
+        swapped: freshCanvas !== canvas,
+        oldCanvasSize: [canvas.width, canvas.height],
+        freshCanvasSize: [freshCanvas?.width, freshCanvas?.height],
+        writtenFrames: writes.map((buffer) => buffer.toString()),
+      }).toEqual({
+        errors: 0,
+        swapped: true,
+        oldCanvasSize: [0, 0],
+        freshCanvasSize: [320, 240],
+        writtenFrames: ['fresh-frame{"frameNumber":1}'],
+      });
+    });
+
+    // An ERROR on every frame, 18 a second, kept phones vibrating non-stop.
+    it("pauses the take once, keeping it, after three seconds", async () => {
+      const { dropFramesAt, errors, internals, notices, pauses } =
+        captureWithoutPictures();
+
+      await dropFramesAt([0, 1000, 2000, 2999]);
+      const pausesWithinThreeSeconds = pauses.mock.calls.length;
+      await dropFramesAt([3000]);
+
+      expect({
+        pausesWithinThreeSeconds,
+        pauses: pauses.mock.calls.length,
+        notices: notices.mock.calls.map(([{ err }]) => err.message),
+        errors: errors.mock.calls.length,
+        takeKept: internals.recordingActive,
+      }).toEqual({
+        pausesWithinThreeSeconds: 0,
+        pauses: 1,
+        notices: ["Failed to extract webcam data."],
+        errors: 0,
+        takeKept: true,
+      });
+    });
+
+    it("gives a resumed take another three seconds", async () => {
+      const { dropFramesAt, pauses, recorder } = captureWithoutPictures();
+      await dropFramesAt([0, 3000]);
+      recorder.resume();
+
+      await dropFramesAt([10_000]);
+      const pausesAfterResume = pauses.mock.calls.length;
+      await dropFramesAt([13_000]);
+
+      expect({ pausesAfterResume, pauses: pauses.mock.calls.length }).toEqual({
+        pausesAfterResume: 1,
+        pauses: 2,
+      });
+    });
+
+    // Not a missing picture: every type answered with another format, so it's about formats.
+    it("still reports image types the browser can't encode at all", async () => {
+      const fixture = recordFrames();
+      fixture.options.image.types = ["webp"];
+      const { encodings, internals } = prepareFrameCapture(fixture);
+      const errors = vi.fn<(params: VideomailErrorParams) => void>();
+      fixture.recorder.on("ERROR", errors);
+
+      internals.draw(0, 0);
+      encodings[0]?.callback(new Blob(["unsupported"], { type: "image/png" }));
+      await internals.frameEncoding;
+
+      expect(
+        errors.mock.calls.map(
+          ([{ exc }]) => exc instanceof VideomailError && exc.explanation,
+        ),
+      ).toEqual(["The browser could not encode a frame as image/webp."]);
+    });
   });
 
   // A busy encoder used to cost a whole frame interval. Now the loop asks again next tick.

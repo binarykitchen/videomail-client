@@ -242,13 +242,15 @@ Recovery events:
 
 - `CAMERA_RECOVERING`: recovery has started.
 - `USER_MEDIA_READY` with `recovering: true`: the replacement stream is ready.
-- `CAMERA_RECOVERY_FAILED` with an `err`: access, playback, audio setup, or the recovery deadline failed.
+- `CAMERA_RECOVERY_FAILED` with an `err`: access, playback, audio setup, or the recovery deadline failed, or the camera picture stayed missing for three seconds.
 
 The default failure notice keeps the take. Users can retry Resume or stop to keep what they recorded. Stop, reset, unload, and submission cancel pending recovery. Streams that arrive after cancellation are stopped.
 
 On iPhones and iPads, a visible camera preview with no new frames from a live, unmuted video track for three seconds triggers one automatic restart. If the camera interrupted a running take in the foreground, recording continues on that same take once the replacement camera is ready. Manual pauses and automatic pauses when going into the background still require Resume.
 
 A second stall before stable playback shows the retryable failure notice instead of repeatedly reopening the camera. Three consecutive checks with new frames, about one second apart, re-arm the automatic restart for another interruption. An explicit recovery also allows another attempt.
+
+Captured frames can come back without a picture, too. Since iOS 26, a screenshot opens a full-screen preview over the app, and iOS 27 can lose the recorder's canvas meanwhile. Such a frame is dropped and the next one gets a fresh canvas, which usually brings the picture straight back, so the same take carries on. If the picture stays missing for three seconds, the take pauses with the retryable failure notice rather than recording nothing.
 
 Background and offscreen previews are not treated as frozen. Camera initialisation waits for actual playback and does not reload an attached live stream.
 
@@ -258,7 +260,7 @@ From the countdown until the preview arrives, pauses included, the client asks t
 
 Recovery cannot reconnect a lost recording WebSocket or keep a take after the app process ends. iOS suspends apps soon after they go to the background, and their socket often closes with it, which loses the take. For a short reminder while recording is paused, set `text.pausedHint` to `"Stay here to keep your recording."` in your app.
 
-The Storybook examples simulate camera interruptions but not the iOS screenshot editor. On a physical iPhone, take and save a screenshot mid-recording, then check that the picture moves and the same take continues on return. Also test leaving the app: a take paused in the background should stay paused until you choose Resume.
+The Storybook examples simulate camera interruptions but not the iOS screenshot editor. On a physical iPhone, take and save a screenshot mid-recording, then check that the picture moves, no error shows and the same take continues on return. Also test leaving the app: a take paused in the background should stay paused until you choose Resume.
 
 ### videomailClient.replay(videomail[, replayParentElementId])
 
