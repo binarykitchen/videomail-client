@@ -132,6 +132,7 @@ class RecordTimer {
     this.update();
 
     this.show();
+    this.recordNote.show();
   }
 
   public pause() {

@@ -7,117 +7,9 @@
 @import 'keyframes/countdownFlash'
 @import 'countdown'
 @import 'notifier/overlays'
-@import 'recordTimer'
+@import 'recorder'
 
 .videomail
-
-    .visuals
-        position relative
-
-        video.replay
-            width 100%
-            height 100%
-
-        > video.cameraPreviewSource
-            opacity 0
-
-        > canvas.cameraPreviewCanvas
-            position absolute
-            inset 0
-            z-index canvas-preview-layer
-            width 100%
-            height 100%
-            background canvas-preview-background
-            border-radius inherit
-            object-fit contain
-            pointer-events none
-            // No fixed mirroring: it copies the source video's, which back cameras don't have.
-
-        &.fixedAspectRatio
-            > video
-                position absolute
-                inset 0
-                // Host styles must not shrink a switched camera or replay inside its frame.
-                min-height 100%
-                max-height 100%
-                // Fit pictures without changing captured canvas pixels.
-                object-fit contain
-
-    .recordNote
-    .recordLimitNote
-        position absolute
-        z-index recording-overlay-layer
-        margin 0
-        height auto
-        font-weight recording-note-font-weight
-
-    .facingMode
-        position absolute
-        right 10px
-        bottom 10px
-        box-sizing border-box
-        min-width 44px
-        min-height 44px
-        padding 6px 8px
-        border none
-        border-radius small-overlay-border-radius
-        background recorder-overlay-background
-        color overlay-text-color
-        font-family recorder-monospace-font-family
-        font-size camera-switch-font-size
-        line-height recorder-compact-line-height
-        text-align center
-        z-index camera-switch-layer
-        transition camera-switch-transition
-
-        &:hover
-            background camera-switch-hover-background
-            cursor pointer
-
-        // Keyboard users must see where focus is (WCAG 2.4.7). Mouse clicks
-        // don't match :focus-visible, so they get no ring.
-        &:focus-visible
-            outline 2px solid currentColor
-            outline-offset 2px
-
-    .recordNote
-    .recordTimer
-        background recorder-overlay-background
-        color recording-active-color
-        opacity recording-badge-opacity
-
-        &.near
-            color recording-limit-near-color
-
-        &.nigh
-            color recording-limit-imminent-color
-
-    .recordNote
-        top 3.6em
-        right .7em
-        padding .3em .4em
-        transition recording-note-transition
-        font-family recorder-monospace-font-family
-
-        &:before
-            content   "REC"
-
-            // Endless blinking can distract or hurt. Respect "reduce motion".
-            @media (prefers-reduced-motion: no-preference)
-                animation recording-note-blink
-
-    .recordLimitNote
-        right .7em
-        bottom .7em
-        box-sizing border-box
-        max-width calc(100% - 1.4em)
-        pointer-events none
-
-        &:not(:empty)
-            background recorder-overlay-background
-            padding .3em .4em
-            color overlay-text-color
-            overflow-wrap anywhere
 
     .radioGroup
         display block
@@ -127,6 +19,3 @@
 
     video
         margin-bottom 0
-
-        &.userMedia
-            background-color camera-preview-background

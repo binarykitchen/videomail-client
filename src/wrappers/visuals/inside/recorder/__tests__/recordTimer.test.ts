@@ -46,6 +46,14 @@ describe("RecordTimer", () => {
     expect(element.querySelector(".recordTimer")?.textContent).toBe("1:30");
   });
 
+  it("shows the record note when recording starts", () => {
+    const { recordTimer, showRecordNote } = createFixture();
+
+    recordTimer.start();
+
+    expect(showRecordNote).toHaveBeenCalledOnce();
+  });
+
   it("updates the displayed remaining time", () => {
     const { element, recordTimer } = createFixture(90);
     recordTimer.start();
