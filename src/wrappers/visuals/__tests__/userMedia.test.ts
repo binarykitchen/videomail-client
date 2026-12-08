@@ -227,6 +227,25 @@ describe("UserMedia", () => {
     });
   });
 
+  // Before metadata, limitHeight() would answer with the viewport's height instead.
+  it("leaves the height unknown until the camera tells its size", () => {
+    const videoElement = document.createElement("video");
+    const recorder = {
+      getRawVisualUserMedia: () => videoElement,
+      getRatio: () => undefined,
+      limitWidth: (width?: number) => ({ unit: "px", value: width }),
+      limitHeight: (height?: number) => ({ unit: "px", value: height || 787 }),
+    } as unknown as Recorder;
+    const options = mergeWithDefaultOptions({ video: { width: 320 } });
+    const userMedia = new UserMedia(
+      recorder,
+      options,
+      createNanoEvents<VideomailEvents>(),
+    );
+
+    expect(userMedia.getRawHeight(true)).toBeUndefined();
+  });
+
   it("does not reload an attached live camera stream", () => {
     const { userMedia, load, stream, ready, failed, onAudio } = createMediaFixture();
 

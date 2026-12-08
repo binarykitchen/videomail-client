@@ -29,7 +29,9 @@
                 notice-surface()
                 padding .35rem .7rem
 
+    // Notices fill a fixed frame, and the frame held until the camera tells its size.
     .visuals.fixedAspectRatio > .notifier
+    .visuals.provisionalFrame > .notifier
         position absolute
         inset 0
         width 100%

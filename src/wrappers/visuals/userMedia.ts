@@ -875,6 +875,12 @@ class UserMedia extends Despot {
       rawHeight = rawWidth.value * ratio;
     }
 
+    // Unknown until the camera tells. limitHeight() would hand out the viewport's height
+    // instead, which once announced a 320 px wide preview as 787 px tall.
+    if (!rawHeight) {
+      return undefined;
+    }
+
     return this.recorder.limitHeight(rawHeight).value;
   }
 

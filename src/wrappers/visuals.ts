@@ -38,6 +38,14 @@ const SCREEN_WAKE_LOCK_EVENTS: readonly (keyof VideomailEvents)[] = [
   "VISIBLE",
 ];
 
+/*
+ * A recorder with just a width follows the camera's ratio, which nobody knows before the
+ * camera starts. Until then, its frame holds the usual 4:3 of webcams, like 640 × 480,
+ * so Connecting … doesn't jump to the camera's height a moment later 📐
+ */
+const PROVISIONAL_FRAME_CLASS = "provisionalFrame";
+const PROVISIONAL_FRAME_RATIO = "4 / 3";
+
 class Visuals extends Despot {
   private readonly container: Container;
 
@@ -110,6 +118,8 @@ class Visuals extends Despot {
 
       this.on("USER_MEDIA_READY", () => {
         this.built = true;
+        // The camera's size is known now, so a provisional frame can follow it.
+        this.correctDimensions();
         this.endWaiting();
         this.container.enableForm(false);
       });
@@ -229,8 +239,24 @@ class Visuals extends Despot {
       }
 
       setDimensionStyle(this.visualsElement, "width", widthDimension);
+
+      if (this.shouldHoldProvisionalFrame(widthDimension)) {
+        this.visualsElement.classList.add(PROVISIONAL_FRAME_CLASS);
+        this.visualsElement.style.aspectRatio = PROVISIONAL_FRAME_RATIO;
+        return;
+      }
+
       setDimensionStyle(this.visualsElement, "height", heightDimension);
     }
+  }
+
+  // A known width, but no camera to tell the height yet: hold a frame for its notices.
+  private shouldHoldProvisionalFrame(widthDimension?: Dimension) {
+    return (
+      !this.playerOnly &&
+      Boolean(widthDimension?.value) &&
+      !this.recorder.isUserMediaLoaded()
+    );
   }
 
   private removeDimensions() {
@@ -242,7 +268,7 @@ class Visuals extends Despot {
     this.visualsElement.style.height = "auto";
     this.visualsElement.style.removeProperty("max-width");
     this.visualsElement.style.removeProperty("aspect-ratio");
-    this.visualsElement.classList.remove("fixedAspectRatio");
+    this.visualsElement.classList.remove("fixedAspectRatio", PROVISIONAL_FRAME_CLASS);
   }
 
   public getRatio() {

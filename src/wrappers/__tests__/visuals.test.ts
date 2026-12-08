@@ -213,6 +213,42 @@ describe("Visuals", () => {
     });
   });
 
+  // Connecting … shows in the frame the camera will most likely fill, not a thin strip.
+  it("holds a 4:3 frame for a width-only recorder until the camera is ready", () => {
+    const { visuals } = createFixture({ video: { width: 320, stretch: false } });
+
+    visuals.build();
+
+    const element = visuals.getElement();
+
+    expect({
+      provisional: element?.classList.contains("provisionalFrame"),
+      width: element?.style.width,
+      ratio: element?.style.aspectRatio,
+    }).toEqual({ provisional: true, width: "320px", ratio: "4 / 3" });
+  });
+
+  it("follows the camera's height once the camera is ready", () => {
+    const { visuals } = createFixture({ video: { width: 320, stretch: false } });
+    visuals.build();
+    const recorder = visuals.getRecorder();
+    vi.spyOn(recorder, "isUserMediaLoaded").mockReturnValue(true);
+    vi.spyOn(recorder, "getRecorderHeight").mockReturnValue({ value: 180, unit: "px" });
+    const events = visuals as unknown as {
+      emit(event: "USER_MEDIA_READY", params: object): void;
+    };
+
+    events.emit("USER_MEDIA_READY", {});
+
+    const element = visuals.getElement();
+
+    expect({
+      provisional: element?.classList.contains("provisionalFrame"),
+      height: element?.style.height,
+      ratio: element?.style.aspectRatio,
+    }).toEqual({ provisional: false, height: "180px", ratio: "" });
+  });
+
   it("removes the recording frame when switching to a standalone player", () => {
     const { visuals } = createFixture({
       video: { width: 400, height: 300, stretch: false },
