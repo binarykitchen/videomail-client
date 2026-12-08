@@ -137,7 +137,7 @@
     "eslint-plugin-storybook": "11.0.3",
     "globals": "17.15.0",
     "jsdom": "31.0.1",
-    "msw": "3.0.9",
+    "msw": "3.0.10",
     "msw-storybook-addon": "3.0.3",
     "prettier": "3.10.2",
     "prettier-plugin-curly": "0.4.3",
