@@ -50,16 +50,32 @@ function toWholePercent(progress: string) {
   return Number.isFinite(percent) ? `${Math.floor(percent)}%` : progress;
 }
 
+/*
+ * Numbers the next wait animation from 1 to the limit, like the host's background
+ * classes. It's never the one on screen, so every swap shows something new.
+ */
+function pickNextEntertainment(limit: number, current?: number) {
+  if (current === undefined || limit < 2) {
+    return Math.floor(Math.random() * limit + 1);
+  }
+
+  // Step 1 to limit - 1 places ahead, wrapping round, which skips the current one.
+  const step = Math.floor(Math.random() * (limit - 1)) + 1;
+
+  return ((current - 1 + step) % limit) + 1;
+}
+
 class Notifier extends Despot {
   private readonly visuals: Visuals;
 
   private notifyElement?: HTMLElement | null | undefined;
-  private messageElement?: HTMLHeadingElement | null | undefined;
+  private messageElement?: HTMLElement | null | undefined;
 
   private explanationElement?: HTMLElement | null | undefined;
   private readonly entertainTimeout = new Timeout();
 
-  private entertaining = false;
+  // The wait animation on screen, numbered like the background classes.
+  private entertainment?: number | undefined;
   private built = false;
 
   constructor(
@@ -261,25 +277,36 @@ class Notifier extends Despot {
   }
 
   private runEntertainment() {
-    if (this.options.notifier.entertain) {
-      if (!this.entertaining) {
-        const randomBackgroundClass = Math.floor(
-          Math.random() * this.options.notifier.entertainLimit + 1,
-        );
-
-        if (this.notifyElement) {
-          this.notifyElement.className = `notifier entertain ${this.options.notifier.entertainClass}${randomBackgroundClass}`;
-        }
-
-        this.entertainTimeout.start(
-          this.runEntertainment.bind(this),
-          this.options.notifier.entertainInterval,
-        );
-
-        this.entertaining = true;
-      }
-    } else {
+    if (!this.options.notifier.entertain) {
       this.cancelEntertainment();
+      return;
+    }
+
+    // Encoding after Sending is the same wait, so the running show carries on.
+    if (this.entertainment === undefined) {
+      this.showNextEntertainment();
+    }
+  }
+
+  /*
+   * Swaps in a fresh wait animation and comes back for another while the wait lasts 🎞️
+   * The timer skips runEntertainment(), whose guard once stopped every swap after the
+   * first one.
+   */
+  private showNextEntertainment() {
+    const { entertainClass, entertainInterval, entertainLimit } = this.options.notifier;
+
+    this.entertainment = pickNextEntertainment(entertainLimit, this.entertainment);
+
+    if (this.notifyElement) {
+      this.notifyElement.className = `notifier entertain ${entertainClass}${this.entertainment}`;
+    }
+
+    // Without an interval, the first animation stays rather than swapping in a busy loop.
+    if (entertainInterval > 0) {
+      this.entertainTimeout.start(() => {
+        this.showNextEntertainment();
+      }, entertainInterval);
     }
   }
 
@@ -289,7 +316,7 @@ class Notifier extends Despot {
     }
 
     this.entertainTimeout.clear();
-    this.entertaining = false;
+    this.entertainment = undefined;
   }
 
   public error(err: NotifierError, blocking = true) {
@@ -310,13 +337,13 @@ class Notifier extends Despot {
     });
   }
 
-  // Keep each heading in its widget; multiple clients share the same document.
+  // Keep each message in its widget; multiple clients share the same document.
   private getMessageElement() {
     if (this.messageElement) {
       return this.messageElement;
     }
 
-    this.messageElement = this.notifyElement?.querySelector<HTMLHeadingElement>(
+    this.messageElement = this.notifyElement?.querySelector<HTMLElement>(
       `.${NOTIFIER_MESSAGE_CLASS}`,
     );
 
@@ -327,12 +354,17 @@ class Notifier extends Despot {
     this.options.logger.debug(`Notifier: setMessage(${message})`);
 
     if (!this.getMessageElement()) {
-      this.messageElement = document.createElement("h2");
+      /*
+       * A status line, not a page section. As a heading, it would pop up when screen
+       * reader users jump between headings, and it would pick up the host page's
+       * heading styles.
+       */
+      this.messageElement = document.createElement("p");
       this.messageElement.classList.add(NOTIFIER_MESSAGE_CLASS);
 
       if (this.notifyElement) {
         if (this.explanationElement) {
-          // Keep the heading before an explanation that arrived first.
+          // Keep the message before an explanation that arrived first.
           this.notifyElement.insertBefore(this.messageElement, this.explanationElement);
         } else {
           this.notifyElement.appendChild(this.messageElement);
@@ -415,7 +447,7 @@ class Notifier extends Despot {
 
     this.notifyElement.setAttribute("role", blocking ? "alert" : "status");
     this.notifyElement.setAttribute("aria-live", blocking ? "assertive" : "polite");
-    // Read the heading and explanation together, not only the part that changed.
+    // Read the message and explanation together, not only the part that changed.
     this.notifyElement.setAttribute("aria-atomic", "true");
   }
 

@@ -66,6 +66,16 @@ describe("Notifier", () => {
     expect(element.querySelector(".notifierMessage")?.textContent).toBe("Connecting …");
   });
 
+  // Screen reader users jump between headings, and a passing status isn't one.
+  it("keeps notices out of the page's headings", () => {
+    const { element, notifier } = createFixture();
+    notifier.build();
+
+    notifier.notify("Encoding …");
+
+    expect(element.querySelector("h1, h2, h3, h4, h5, h6")).toBeNull();
+  });
+
   // Not an error: the camera request keeps waiting for a late Allow.
   it("asks people to answer the camera prompt while it waits", () => {
     const { element, notifier } = createFixture();
@@ -91,8 +101,7 @@ describe("Notifier", () => {
 
     expect({
       firstMessageDisplay:
-        first.element.querySelector<HTMLHeadingElement>(".notifierMessage")?.style
-          .display,
+        first.element.querySelector<HTMLElement>(".notifierMessage")?.style.display,
       secondMessage: second.element.querySelector(".notifierMessage")?.textContent,
       secondVisible: second.notifier.isVisible(),
     }).toEqual({
@@ -349,6 +358,35 @@ describe("Notifier", () => {
     random.mockRestore();
 
     expect(element.querySelector(".notifier")?.className).toBe("notifier entertain bg1");
+  });
+
+  // Long waits get a fresh animation every interval, never the one on screen 🎞️
+  it("keeps changing the entertainment background while the wait lasts", () => {
+    vi.useFakeTimers();
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    const { element, notifier, options } = createFixture();
+    options.notifier.entertain = true;
+    notifier.build();
+    notifier.notify("Encoding …", undefined, { entertain: true });
+
+    vi.advanceTimersByTime(options.notifier.entertainInterval * 2);
+    random.mockRestore();
+
+    expect(element.querySelector(".notifier")?.className).toBe("notifier entertain bg3");
+  });
+
+  // A leftover swap would turn a later notice, like an error, into a wait animation.
+  it("stops changing the background once the wait is over", () => {
+    vi.useFakeTimers();
+    const { element, notifier, options } = createFixture();
+    options.notifier.entertain = true;
+    notifier.build();
+    notifier.notify("Encoding …", undefined, { entertain: true });
+    notifier.notify("Connected");
+
+    vi.advanceTimersByTime(options.notifier.entertainInterval);
+
+    expect(element.querySelector(".notifier")?.className).toBe("notifier");
   });
 
   it("hides the notifier", () => {
