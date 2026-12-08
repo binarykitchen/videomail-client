@@ -848,11 +848,36 @@ class UserMedia extends Despot {
     return videoWidth && videoWidth > 0;
   }
 
+  /*
+   * The frame follows the camera's ratio, but getRawHeight() caps its height at the
+   * window's. So a tall picture, like a portrait camera's, kept its full width and lost
+   * height: it spilled out of the frame, right over the buttons below. Narrower, the
+   * whole picture fits 📐
+   */
+  private fitWindowHeight(width?: number) {
+    const ratio = this.recorder.getRatio();
+
+    if (!width || !ratio) {
+      return width;
+    }
+
+    const height = width * ratio;
+    const limitedHeight = this.recorder.limitHeight(height).value;
+
+    if (!limitedHeight || limitedHeight >= height) {
+      return width;
+    }
+
+    // The video element takes whole pixels. Rounding down keeps it within the height.
+    return Math.floor(limitedHeight / ratio);
+  }
+
   public getRawWidth(responsive: boolean) {
     const widthDimension: Dimension = { unit: "px" };
 
     if (responsive) {
-      widthDimension.value = this.recorder.limitWidth(this.getVideoWidth())?.value;
+      const limitedWidth = this.recorder.limitWidth(this.getVideoWidth())?.value;
+      widthDimension.value = this.fitWindowHeight(limitedWidth);
     } else {
       widthDimension.value = this.options.video.width || this.getVideoWidth();
     }

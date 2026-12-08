@@ -77,7 +77,11 @@
         background recorder-overlay-background
         color recording-active-color
         opacity recording-badge-opacity
-        right .7rem
+        // One font size for both, so an em is just as long in both. REC then stays right
+        // below the timer, whatever the page's root font size or text zoom.
+        font-size recording-timer-font-size
+        line-height recording-badge-line-height
+        right recording-badge-inset
 
         &.near
             color recording-limit-near-color
@@ -85,18 +89,33 @@
         &.nigh
             color recording-limit-imminent-color
 
+    // The glow takes on the text's colour, too. REC's goes on its label, sized to match.
+    .recordTimer
+    .recordNote:before
+        text-shadow recording-badge-glow(recording-active-color)
+
+    .recordTimer.near
+    .recordNote.near:before
+        text-shadow recording-badge-glow(recording-limit-near-color)
+
+    .recordTimer.nigh
+    .recordNote.nigh:before
+        text-shadow recording-badge-glow(recording-limit-imminent-color)
+
     .recordNote
-        top 2.8rem
-        padding .2em .5em
-        font-size .9em
-        line-height recorder-compact-line-height
+        top recording-badge-inset + recording-badge-line-height * 1em + recording-badge-gap
+        padding 0
         text-align center
-        text-shadow recording-timer-glow
-        transition recording-note-transition
         font-family recorder-monospace-font-family
 
         &:before
             content   "REC"
+            // A block, so the badge hugs this smaller label, not a line at the timer's size.
+            display block
+            padding 0 .5em
+            font-size recording-note-font-size
+            // On the label, so its glow fades along with its colour.
+            transition recording-note-transition
 
             // Endless blinking can distract or hurt. Respect "reduce motion".
             @media (prefers-reduced-motion: no-preference)
@@ -105,16 +124,22 @@
     .recordTimer
         position absolute
         z-index recording-overlay-layer
-        top .7em
+        top recording-badge-inset
         margin 0
-        padding .2em .36em
+        padding 0 .36em
         border-radius small-overlay-border-radius
         font-family recorder-numeral-font-family
-        font-size recording-timer-font-size
         font-variant-numeric recorder-numeral-variant
         font-weight recording-timer-font-weight
-        line-height recorder-compact-line-height
-        text-shadow recording-timer-glow
+
+    // Caps and digits have no descenders, yet their line keeps room for them below. So
+    // they sat high: REC by 1.5 px in Menlo. Trimmed to the glyphs, the line centres
+    // them in any font, and the padding keeps each badge just as tall 🎯
+    @supports (text-box: trim-both cap alphabetic)
+        .recordTimer
+        .recordNote:before
+            padding-block s("calc((%s - 1cap) / 2)", recording-badge-line-height * 1em)
+            text-box trim-both cap alphabetic
 
     .recordLimitNote
         right .7em

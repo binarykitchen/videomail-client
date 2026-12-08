@@ -246,6 +246,48 @@ describe("UserMedia", () => {
     expect(userMedia.getRawHeight(true)).toBeUndefined();
   });
 
+  // Capped at the window's height alone, such pictures spilled over the buttons below.
+  it.each([
+    {
+      name: "narrows a portrait camera to fit the window's height",
+      camera: { width: 720, height: 1280 },
+      windowHeight: 800,
+      expected: { width: 450, height: 800 },
+    },
+    {
+      name: "narrows a landscape camera in a window too short for it",
+      camera: { width: 1280, height: 720 },
+      windowHeight: 300,
+      expected: { width: 533, height: 299.8125 },
+    },
+  ])("$name", ({ camera, windowHeight, expected }) => {
+    const videoElement = document.createElement("video");
+    Object.defineProperties(videoElement, {
+      videoWidth: { configurable: true, value: camera.width },
+      videoHeight: { configurable: true, value: camera.height },
+    });
+    // The frame may grow 680 px wide.
+    const recorder = {
+      getRawVisualUserMedia: () => videoElement,
+      getRatio: () => camera.height / camera.width,
+      limitWidth: (width: number) => ({ unit: "px", value: Math.min(width, 680) }),
+      limitHeight: (height: number) => ({
+        unit: "px",
+        value: Math.min(height, windowHeight),
+      }),
+    } as unknown as Recorder;
+    const userMedia = new UserMedia(
+      recorder,
+      mergeWithDefaultOptions({ video: { width: 720 } }),
+      createNanoEvents<VideomailEvents>(),
+    );
+
+    expect({
+      width: userMedia.getRawWidth(true).value,
+      height: userMedia.getRawHeight(true),
+    }).toEqual(expected);
+  });
+
   it("does not reload an attached live camera stream", () => {
     const { userMedia, load, stream, ready, failed, onAudio } = createMediaFixture();
 

@@ -50,8 +50,12 @@
         width max-content
         max-width calc(100% - 1.5rem)
         box-sizing border-box
-        padding .65rem .95rem
+        padding .5rem .8rem
         pointer-events none
+
+    // A touch see-through, so the camera picture still shows a little behind it.
+    .paused
+        opacity paused-note-opacity
 
     .notifier .notifierMessage
     .notifier .explanation

@@ -10,8 +10,12 @@ recorder-monospace-font-family = monospace
 recorder-numeral-font-family = ui-rounded, system-ui, sans-serif
 recorder-numeral-variant = tabular-nums
 recorder-compact-line-height = 1
+// Unitless, so REC's label inherits it relative to its own, smaller size.
+recording-badge-line-height = 1.4
 camera-switch-font-size = 30px
 recording-note-font-weight = bold
+// Of the timer's size, which the REC badge shares.
+recording-note-font-size = .65em
 recording-timer-font-size = 18px
 recording-timer-font-weight = 750
 countdown-font-size = 460%
@@ -38,8 +42,14 @@ small-overlay-border-radius = 6px
 notice-panel-border-radius = .75rem
 countdown-ripple-border-radius = 50%
 
+// Spacing, in the badges' shared em
+recording-badge-inset = .7em
+recording-badge-gap = .4em
+
 // Shadows
-recording-timer-glow = 0 0 .55em rgba(recording-active-color, .45)
+// A soft halo in the badge's text colour, from green to the limit's orange and red.
+recording-badge-glow(color)
+    0 0 .55em rgba(color, .45)
 notice-panel-shadow = 0 3px 16px rgba(0, 0, 0, .24)
 countdown-digit-glow = 0 0 .04em overlay-text-color, 0 0 .12em rgba(recording-limit-near-color, .95), 0 0 .3em rgba(recording-limit-imminent-color, .75), 0 0 .6em rgba(recording-limit-imminent-color, .45), 0 .05em .2em rgba(0, 0, 0, .5)
 countdown-ripple-glow = 0 0 .08em rgba(recording-limit-imminent-color, .4), inset 0 0 .08em rgba(recording-limit-imminent-color, .4)
@@ -53,6 +63,7 @@ notifier-layer = 101
 
 // Opacity and filters
 recording-badge-opacity = .9
+paused-note-opacity = .9
 paused-countdown-opacity = .35
 // Soft enough for the numbers to pop, sharp enough to see your hands getting ready 🤟
 countdown-preview-filter = blur(1.5px) brightness(.7)
