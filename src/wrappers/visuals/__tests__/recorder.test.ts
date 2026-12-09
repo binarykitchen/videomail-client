@@ -825,13 +825,18 @@ describe("Recorder", () => {
   });
 
   describe("timing image encodes", () => {
-    // At the default 15 fps, half a frame interval is 33 ms.
-    const SLOW_ENCODE_MS = 40;
+    // At the default 15 fps, a frame interval is 67 ms, and half of it 33 ms.
+    const SLOW_ENCODE_MS = 100;
     const FAST_ENCODE_MS = 10;
-    const FRAMES_TO_JUDGE = 10;
+    // Two seconds of SLOW_ENCODE_MS encodes, so the slowness lasts long enough to count.
+    const FRAMES_TO_JUDGE = 20;
 
-    // Encodes frames that each take encodeMs, then returns the type the next frame asks for.
-    async function getTypeAfterEncodes(encodeMs: number, types?: string[]) {
+    function repeatEncodeTime(frames: number, encodeMs: number) {
+      return Array.from({ length: frames }, () => encodeMs);
+    }
+
+    // Encodes a frame per encode time, then returns the type the next frame asks for.
+    async function getTypeAfterEncodes(encodeTimesMs: number[], types?: string[]) {
       let nowMs = 0;
       vi.spyOn(performance, "now").mockImplementation(() => nowMs);
       const fixture = recordFrames();
@@ -841,8 +846,8 @@ describe("Recorder", () => {
       const { encodings, internals } = prepareFrameCapture(fixture);
 
       // One frame after the other, as capture only ever encodes one frame at a time.
-      async function encodeFrames(remainingFrames: number) {
-        if (remainingFrames === 0) {
+      async function encodeFrames([encodeMs, ...laterEncodeTimesMs]: number[]) {
+        if (encodeMs === undefined) {
           return;
         }
 
@@ -851,34 +856,49 @@ describe("Recorder", () => {
         const encoding = encodings.at(-1);
         encoding?.callback(new Blob(["frame"], { type: encoding.type ?? "" }));
         await internals.frameEncoding;
-        await encodeFrames(remainingFrames - 1);
+        await encodeFrames(laterEncodeTimesMs);
       }
 
-      await encodeFrames(FRAMES_TO_JUDGE);
+      await encodeFrames(encodeTimesMs);
       internals.draw(0, 0);
 
       return encodings.at(-1)?.type;
     }
 
     it("moves on to JPEG once WebP encodes too slowly for the frame rate", async () => {
-      await expect(getTypeAfterEncodes(SLOW_ENCODE_MS)).resolves.toBe("image/jpeg");
+      await expect(
+        getTypeAfterEncodes(repeatEncodeTime(FRAMES_TO_JUDGE, SLOW_ENCODE_MS)),
+      ).resolves.toBe("image/jpeg");
     });
 
     it("stays on WebP while it encodes fast enough", async () => {
-      await expect(getTypeAfterEncodes(FAST_ENCODE_MS)).resolves.toBe("image/webp");
+      await expect(
+        getTypeAfterEncodes(repeatEncodeTime(FRAMES_TO_JUDGE, FAST_ENCODE_MS)),
+      ).resolves.toBe("image/webp");
+    });
+
+    // A screenshot or a notification sliding in: about a second of slow encodes, then fast again.
+    it("stays on WebP through a short hiccup", async () => {
+      const encodeTimesMs = [
+        ...repeatEncodeTime(FRAMES_TO_JUDGE, FAST_ENCODE_MS),
+        ...repeatEncodeTime(FRAMES_TO_JUDGE / 2, SLOW_ENCODE_MS),
+        ...repeatEncodeTime(FRAMES_TO_JUDGE, FAST_ENCODE_MS),
+      ];
+
+      await expect(getTypeAfterEncodes(encodeTimesMs)).resolves.toBe("image/webp");
     });
 
     // Skipping the only type would leave nothing to encode with at all.
     it("keeps the last image type, however slow it is", async () => {
-      await expect(getTypeAfterEncodes(SLOW_ENCODE_MS, ["webp"])).resolves.toBe(
-        "image/webp",
-      );
+      await expect(
+        getTypeAfterEncodes(repeatEncodeTime(FRAMES_TO_JUDGE, SLOW_ENCODE_MS), ["webp"]),
+      ).resolves.toBe("image/webp");
     });
 
     /*
-     * From an error report: an iPhone screenshot slowed JPEG down for a moment, so frames
-     * moved on to WebP. Safari answers WebP with PNG, which left no type, and every frame
-     * failed with "could not encode a frame as image/jpeg or image/webp".
+     * From an error report: an iPhone screenshot slowed JPEG down, so frames moved on to
+     * WebP. Safari answers WebP with PNG, which left no type, and every frame failed with
+     * "could not encode a frame as image/jpeg or image/webp".
      */
     describe("when the next type can't encode after a slow one", () => {
       // Takes JPEG first, as the Videomail app does, and answers like Safari.

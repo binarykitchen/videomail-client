@@ -795,19 +795,24 @@ abstract class RecorderCapture extends RecorderMedia {
       return;
     }
 
-    this.encodeTiming = addEncodeTime(this.encodeTiming, encodeMs);
+    this.encodeTiming = addEncodeTime(
+      this.encodeTiming,
+      encodeMs,
+      this.options.video.fps,
+    );
 
-    if (isTooSlowForFrameRate(this.encodeTiming, this.options.video.fps)) {
+    if (isTooSlowForFrameRate(this.encodeTiming)) {
       /*
        * Remembered, as the next type may not encode at all 📸 A screenshot on an iPhone
-       * slowed JPEG down for a moment, so frames moved on to WebP, which Safari can't
-       * encode. With no type left, every frame failed, though JPEG worked all along.
+       * once slowed JPEG down, so frames moved on to WebP, which Safari can't encode.
+       * With no type left, every frame failed, though JPEG worked all along.
        */
       this.slowImageTypeIndex = typeIndex;
 
+      // How long it was slow for, too: reports then tell a hiccup from a slow phone.
       this.skipImageType(
         typeIndex,
-        `it takes ${this.encodeTiming.averageMs.toFixed(1)} ms per frame on average, too slow for ${this.options.video.fps} fps`,
+        `it has taken ${this.encodeTiming.averageMs.toFixed(1)} ms per frame on average for ${(this.encodeTiming.slowForMs / 1000).toFixed(1)} s, too slow for ${this.options.video.fps} fps`,
       );
     }
   }
