@@ -874,6 +874,83 @@ describe("Recorder", () => {
         "image/webp",
       );
     });
+
+    /*
+     * From an error report: an iPhone screenshot slowed JPEG down for a moment, so frames
+     * moved on to WebP. Safari answers WebP with PNG, which left no type, and every frame
+     * failed with "could not encode a frame as image/jpeg or image/webp".
+     */
+    describe("when the next type can't encode after a slow one", () => {
+      // Takes JPEG first, as the Videomail app does, and answers like Safari.
+      function recordLikeSafari() {
+        let nowMs = 0;
+        vi.spyOn(performance, "now").mockImplementation(() => nowMs);
+        const fixture = recordFrames();
+        fixture.options.image.types = ["jpeg", "webp"];
+        const { encodings, internals, writes } = prepareFrameCapture(fixture);
+        const errors = vi.fn();
+        fixture.recorder.on("ERROR", errors);
+        let answeredEncodes = 0;
+
+        // Answers every encode a frame asks for, each taking SLOW_ENCODE_MS.
+        async function answerEncodes() {
+          const encoding = encodings[answeredEncodes];
+
+          if (!encoding) {
+            await internals.frameEncoding;
+            return;
+          }
+
+          answeredEncodes++;
+          nowMs += SLOW_ENCODE_MS;
+          const answerType =
+            encoding.type === "image/webp" ? "image/png" : (encoding.type ?? "");
+          encoding.callback(new Blob(["frame"], { type: answerType }));
+          await flushFrameEncoding();
+          await answerEncodes();
+        }
+
+        async function captureFrames(remainingFrames: number) {
+          if (remainingFrames === 0) {
+            return;
+          }
+
+          internals.draw(0, 0);
+          await answerEncodes();
+          await captureFrames(remainingFrames - 1);
+        }
+
+        return { captureFrames, encodings, errors, writes };
+      }
+
+      it("goes back to the slow type within the same frame, instead of failing it", async () => {
+        const { captureFrames, encodings, errors, writes } = recordLikeSafari();
+
+        await captureFrames(FRAMES_TO_JUDGE + 1);
+
+        expect({
+          errors: errors.mock.calls.length,
+          sentFrames: writes.length,
+          lastFrameTypes: encodings.slice(FRAMES_TO_JUDGE).map(({ type }) => type),
+        }).toEqual({
+          errors: 0,
+          sentFrames: FRAMES_TO_JUDGE + 1,
+          lastFrameTypes: ["image/webp", "image/jpeg"],
+        });
+      });
+
+      // Swinging back to WebP each time would cost a throwaway PNG on every swing.
+      it("stays on the slow type for good", async () => {
+        const { captureFrames, encodings, writes } = recordLikeSafari();
+
+        await captureFrames(FRAMES_TO_JUDGE * 3);
+
+        expect({
+          webpRequests: encodings.filter(({ type }) => type === "image/webp").length,
+          sentFrames: writes.length,
+        }).toEqual({ webpRequests: 1, sentFrames: FRAMES_TO_JUDGE * 3 });
+      });
+    });
   });
 
   // Smaller frames let a slow upload keep up, rather than freezing the video.

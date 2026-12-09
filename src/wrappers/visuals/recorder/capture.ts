@@ -114,6 +114,15 @@ abstract class RecorderCapture extends RecorderMedia {
   // How long the type at firstEncodableImageTypeIndex takes to encode, on average.
   private encodeTiming?: EncodeTiming | undefined;
 
+  /*
+   * The type capture last moved on from for being too slow 🐢 Slow, but it works, so
+   * frames go back to it should no later type encode at all, see returnToSlowImageType().
+   */
+  private slowImageTypeIndex?: number | undefined;
+
+  // Set once frames went back to a slow type: no type after it encodes in this browser.
+  private lastEncodableImageTypeIndex?: number | undefined;
+
   // Unset while pictures come through, see handleMissingPicture().
   private pictureLoss?: PictureLoss | undefined;
 
@@ -697,7 +706,11 @@ abstract class RecorderCapture extends RecorderMedia {
       return undefined;
     }
 
-    const imageType = this.options.image.types[typeIndex];
+    // Types past the last encodable one would only hand back another format, such as PNG.
+    const imageType =
+      typeIndex <= this.getLastEncodableImageTypeIndex()
+        ? this.options.image.types[typeIndex]
+        : undefined;
 
     /*
      * No type gave a picture, and that's rarely about formats 🖼️ Once iOS 27 lost the
@@ -706,19 +719,35 @@ abstract class RecorderCapture extends RecorderMedia {
      * handleMissingPicture() for what happens now.
      */
     if (imageType === undefined) {
-      // Unless every type answered with another format, e.g. image/webp alone on Safari.
-      if (this.firstEncodableImageTypeIndex >= this.options.image.types.length) {
-        throw createError({
-          message: "Failed to extract webcam data.",
-          explanation: `The browser could not encode a frame as ${this.options.image.types
-            .map((type) => `image/${type}`)
-            .join(" or ")}.`,
-          options: this.options,
-          exc: lastError,
-        });
+      // A type still encodes in this browser, it just gave this frame no picture.
+      if (this.firstEncodableImageTypeIndex <= this.getLastEncodableImageTypeIndex()) {
+        return { lastError };
       }
 
-      return { lastError };
+      /*
+       * Every type left answered with another format. Yet a type left behind for being
+       * slow still works, so this frame goes back to it rather than failing the take.
+       */
+      if (this.slowImageTypeIndex !== undefined) {
+        this.returnToSlowImageType(this.slowImageTypeIndex);
+
+        return this.getFrameBlob(
+          canvas,
+          generation,
+          this.firstEncodableImageTypeIndex,
+          lastError,
+        );
+      }
+
+      // Truly nothing encodes, e.g. image/webp alone on Safari.
+      throw createError({
+        message: "Failed to extract webcam data.",
+        explanation: `The browser could not encode a frame as ${this.options.image.types
+          .map((type) => `image/${type}`)
+          .join(" or ")}.`,
+        options: this.options,
+        exc: lastError,
+      });
     }
 
     const mimeType = `image/${imageType}`;
@@ -756,10 +785,11 @@ abstract class RecorderCapture extends RecorderMedia {
   /*
    * Moves on to the next image type once this one encodes too slowly for the frame rate,
    * see encodeTiming.ts. Only the preferred type gets timed, as fallbacks only run when
-   * it failed. The last type always stays: there's nothing left to move on to.
+   * it failed. The last type always stays, as does a slow one frames went back to:
+   * there's nothing left to move on to.
    */
   private trackEncodeTime(typeIndex: number, encodeMs: number) {
-    const hasNextType = typeIndex < this.options.image.types.length - 1;
+    const hasNextType = typeIndex < this.getLastEncodableImageTypeIndex();
 
     if (typeIndex !== this.firstEncodableImageTypeIndex || !hasNextType) {
       return;
@@ -768,6 +798,13 @@ abstract class RecorderCapture extends RecorderMedia {
     this.encodeTiming = addEncodeTime(this.encodeTiming, encodeMs);
 
     if (isTooSlowForFrameRate(this.encodeTiming, this.options.video.fps)) {
+      /*
+       * Remembered, as the next type may not encode at all 📸 A screenshot on an iPhone
+       * slowed JPEG down for a moment, so frames moved on to WebP, which Safari can't
+       * encode. With no type left, every frame failed, though JPEG worked all along.
+       */
+      this.slowImageTypeIndex = typeIndex;
+
       this.skipImageType(
         typeIndex,
         `it takes ${this.encodeTiming.averageMs.toFixed(1)} ms per frame on average, too slow for ${this.options.video.fps} fps`,
@@ -789,6 +826,29 @@ abstract class RecorderCapture extends RecorderMedia {
     this.options.logger.debug(
       `Recorder: later frames skip image/${this.options.image.types[typeIndex]}, as ${reason}`,
     );
+  }
+
+  /*
+   * Slow frames beat none 🐢 The one exception to skipImageType() only moving forward:
+   * no type after this slow one encodes, so later frames go back to it and stay.
+   *
+   * It won't be timed again either. Otherwise frames would keep swinging between the
+   * slow type and one that can't encode, paying for a throwaway PNG on each swing.
+   */
+  private returnToSlowImageType(typeIndex: number) {
+    this.firstEncodableImageTypeIndex = typeIndex;
+    this.lastEncodableImageTypeIndex = typeIndex;
+    // Once only: should this type stop encoding as well, nothing is left after all.
+    this.slowImageTypeIndex = undefined;
+    this.encodeTiming = undefined;
+
+    this.options.logger.debug(
+      `Recorder: later frames go back to image/${this.options.image.types[typeIndex]}, as no later type can be encoded`,
+    );
+  }
+
+  private getLastEncodableImageTypeIndex() {
+    return this.lastEncodableImageTypeIndex ?? this.options.image.types.length - 1;
   }
 
   // Full quality while the upload keeps up, smaller frames while it falls behind.

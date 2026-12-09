@@ -260,7 +260,7 @@ From the countdown until the preview arrives, pauses included, the client asks t
 
 Recovery cannot reconnect a lost recording WebSocket or keep a take after the app process ends. iOS suspends apps soon after they go to the background, and their socket often closes with it, which loses the take. For a short reminder while recording is paused, set `text.pausedHint` to `"Stay here to keep your recording."` in your app.
 
-The Storybook examples simulate camera interruptions but not the iOS screenshot editor. On a physical iPhone, take and save a screenshot mid-recording, then check that the picture moves, no error shows and the same take continues on return. Also test leaving the app: a take paused in the background should stay paused until you choose Resume.
+The Storybook examples simulate camera interruptions but not the iOS screenshot editor. On a physical iPhone, take a screenshot mid-recording, then check that the picture moves, no error shows and the same take continues on return. Try it twice, saving the screenshot once and deleting it once. Also test leaving the app: a take paused in the background should stay paused until you choose Resume.
 
 ### videomailClient.replay(videomail[, replayParentElementId])
 
