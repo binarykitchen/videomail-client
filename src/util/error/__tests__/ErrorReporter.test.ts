@@ -51,6 +51,22 @@ describe("ErrorReporter", () => {
     expect(report).toHaveBeenCalledTimes(2);
   });
 
+  // The recorder raises a blocked WebSocket's error object again on every tap on Record.
+  it("reports one error object only once, however late it comes again", () => {
+    vi.useFakeTimers();
+    const { options, report, reporter } = createFixture();
+    const err = new VideomailError(
+      "Your browser blocked the connection to the server",
+      options,
+    );
+    reporter.report(err);
+    vi.advanceTimersByTime(10_000);
+
+    reporter.report(err);
+
+    expect(report).toHaveBeenCalledOnce();
+  });
+
   it("reports a different error right away", () => {
     const { options, report, reporter } = createFixture();
     reporter.report(new VideomailError("Camera failed", options));

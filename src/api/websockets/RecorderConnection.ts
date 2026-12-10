@@ -62,6 +62,12 @@ abstract class RecorderConnection extends RecorderStreamWriter {
   private readonly connectCallbacks: (() => void)[] = [];
 
   /*
+   * Set once this browser's WebSocket refused even valid URLs, see getWebSocketDiagnostic().
+   * That won't change before a reload, so the recorder never tries again 🧱
+   */
+  private socketBlockedError?: VideomailError | undefined;
+
+  /*
    * Record was asked for while the connection was down ⏳ The take starts once the server
    * is ready again, see RecorderCapture.recordIfRequested(), or lapses, see
    * cancelTakeRequest().
@@ -240,7 +246,13 @@ abstract class RecorderConnection extends RecorderStreamWriter {
   }
 
   private canReplaceTransport() {
-    return !this.mediaTransmissionStarted && !this.unloaded && !this.blocking;
+    return (
+      !this.mediaTransmissionStarted &&
+      !this.unloaded &&
+      !this.blocking &&
+      // Automatic recoveries stay quiet, so they never pop up a notice the host has hidden.
+      !this.socketBlockedError
+    );
   }
 
   private isConnectionIdle() {
@@ -504,8 +516,8 @@ abstract class RecorderConnection extends RecorderStreamWriter {
    * a recorder that never got ready. So this raises an ERROR, which the container
    * shows and reports:
    *
-   * - Recoverable, so the notice doesn't lock the host form: people can still send
-   *   a text-only message.
+   * - Recoverable, so the notice doesn't lock the host form. A videomail still never
+   *   goes without its video, see Container.isVideoRequired().
    * - Its message starts like our other crawler errors, so the server can keep it
    *   out of email alerts while still logging it.
    * - Raised after the current build or record call, so the form still finishes
@@ -530,6 +542,24 @@ abstract class RecorderConnection extends RecorderStreamWriter {
     });
   }
 
+  /*
+   * Recoverable, so the notice doesn't lock the form any more. A videomail never goes
+   * without its video though 🎥 The container keeps one required for as long as this
+   * lasts, see Container.isVideoRequired().
+   *
+   * Raising the same error object again reports it only once, see ErrorReporter.
+   */
+  private raiseSocketBlockedError(err: VideomailError) {
+    // E.g. a tap on Record asked for a take, which can't ever start here.
+    this.cancelTakeRequest();
+    this.emit("ERROR", { err, recoverable: true });
+  }
+
+  // While true, the container keeps a video required, see Container.isVideoRequired().
+  public isSocketBlockedInBrowser() {
+    return this.socketBlockedError !== undefined;
+  }
+
   protected initSocket(cb?: () => void) {
     if (this.connected) {
       this.options.logger.debug(
@@ -546,6 +576,15 @@ abstract class RecorderConnection extends RecorderStreamWriter {
       );
 
       this.waitForConnection(cb);
+      return;
+    }
+
+    if (this.socketBlockedError) {
+      // Constructing again would only fail again. Show why instead, e.g. after a tap on Record.
+      this.options.logger.debug(
+        "Recorder: not trying again, this browser blocks WebSocket connections",
+      );
+      this.raiseSocketBlockedError(this.socketBlockedError);
       return;
     }
 
@@ -609,29 +648,36 @@ abstract class RecorderConnection extends RecorderStreamWriter {
       const diagnostic = getWebSocketDiagnostic(url2Connect);
       const connectionPhase = this.connectionOpenedAt === undefined ? "initial" : "idle";
 
-      // Useful for temporary full technical diagnostic regardless of cause
-      // this.options.logger.debug(`Recorder: WebSocket diagnostic: ${diagnostic.text}`);
-
       /*
-       * Use a clearly distinct message for crawler/bot failures so the
-       * server can filter these from email alerts while still logging them.
-       * Failed probes alone do not establish that the visitor is automated.
+       * People read the explanation on screen, so it stays in plain words. Technical
+       * details go into the cause below, which our error reports include.
        */
-
       let message: string;
+      let explanation: string;
+      let blockedInBrowser = false;
 
       if (diagnostic.looksAutomated) {
+        // The server keeps this explanation out of email alerts while still logging it.
         message = "Automated crawler: WebSocket not supported in this environment";
-      } else {
+        explanation =
+          "Headless crawlers cannot use Videomail's WebSocket. No action needed.";
+      } else if (diagnostic.rejectsValidUrls) {
         /*
-          `Failed to construct WebSocket` means construction threw before a usable socket existed, unlike a later handshake or stream failure.
-        */
+         * Even our known-good probe URLs failed, so this browser's WebSocket isn't the real
+         * one, see getWebSocketDiagnostic(). No network was involved yet, so "check your
+         * connection" would send people on a wild goose chase 🪿 Point them to what helps
+         * instead. Turning off an extension only counts after a reload, hence that hint.
+         */
+        blockedInBrowser = true;
+        message = "Your browser blocked the connection to the server";
+        explanation =
+          "Something inside this browser stopped the recorder's connection before it reached the internet. Browser extensions, security software or modified browsers can do this. Please turn them off for this site and reload the page, or try another browser.";
+      } else {
+        // Construction threw before a usable socket existed, unlike a later handshake or stream failure.
         message = `Failed to construct WebSocket to ${url2Connect}`;
+        explanation =
+          "Please check your connection and try again. If the problem persists, contact us.";
       }
-
-      const explanation = diagnostic.looksAutomated
-        ? "Headless crawlers cannot use Videomail's WebSocket. No action needed."
-        : `Please check your connection and try again. If the problem persists, contact us. Diagnostic: ${diagnostic.text}`;
 
       const err = createError({
         message,
@@ -647,6 +693,13 @@ abstract class RecorderConnection extends RecorderStreamWriter {
           webSocketDiagnostic: diagnostic.details,
         },
       });
+
+      if (blockedInBrowser) {
+        // Kept, so later attempts show this notice again rather than failing anew.
+        this.socketBlockedError = err;
+        this.raiseSocketBlockedError(err);
+        return;
+      }
 
       this.emit("ERROR", { err });
 

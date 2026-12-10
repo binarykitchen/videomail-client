@@ -28,6 +28,8 @@ interface ContainerInternals {
     getRecorderHeight: (responsive: boolean) => { unit: string; value: number };
     isUserMediaLoaded: () => boolean | undefined;
     isConnected: () => boolean;
+    isHidden: () => boolean;
+    isSocketBlockedInBrowser: () => boolean;
     isReplayShown: () => boolean;
   };
   form?: { transformFormData: (inputs: FormInputs) => FormInputs };
@@ -446,6 +448,25 @@ describe("Container", () => {
 
     expect(submitHostForm).not.toHaveBeenCalled();
   });
+
+  // A videomail never goes without its video 🎥
+  it.each([
+    { recorder: "shown", hidden: false, blocked: false },
+    { recorder: "hidden, but blocked by the browser", hidden: true, blocked: true },
+  ])(
+    "never submits without a video while the recorder is $recorder",
+    async ({ hidden, blocked }) => {
+      const container = new Container(mergeWithDefaultOptions());
+      const internals = getInternals(container);
+      vi.spyOn(internals.visuals, "isHidden").mockReturnValue(hidden);
+      vi.spyOn(internals.visuals, "isSocketBlockedInBrowser").mockReturnValue(blocked);
+      const submitForm = vi.spyOn(internals.resource, "form").mockResolvedValue({});
+
+      await container.submitAll({ subject: "Hello" }, FormMethod.POST, "/contact", true);
+
+      expect(submitForm).not.toHaveBeenCalled();
+    },
+  );
 
   it("does not submit a second request without an explicit host action", async () => {
     const container = new Container(mergeWithDefaultOptions());
@@ -954,6 +975,50 @@ describe("Container", () => {
 
     expect(valid).toHaveBeenCalledOnce();
   });
+
+  // Its notice leaves the form usable, so validation has to keep Submit disabled.
+  it("keeps a video required while the browser blocks the recorder's WebSocket", () => {
+    const { container } = buildExternalSubmitFixture("", undefined, true);
+    vi.spyOn(getInternals(container).visuals, "isSocketBlockedInBrowser").mockReturnValue(
+      true,
+    );
+    const invalid = vi.fn();
+    container.on("INVALID", invalid);
+
+    container.validate();
+
+    expect(invalid).toHaveBeenCalledWith(
+      expect.objectContaining({ whyInvalid: "Don't forget to record a video 😉" }),
+    );
+  });
+
+  /*
+   * Failures like a crawler notice or "Unable to connect" leave the form usable, while
+   * neither camera nor connection is ready. Only a host hiding the recorder goes text-only.
+   */
+  it.each([
+    { recorder: "shown", hidden: false, asksForVideo: true },
+    { recorder: "hidden by the host", hidden: true, asksForVideo: false },
+  ])(
+    "asks for a video while the recorder is $recorder, camera or not",
+    ({ hidden, asksForVideo }) => {
+      const { container } = buildExternalSubmitFixture("", undefined, true);
+      const { visuals } = getInternals(container);
+      vi.spyOn(visuals, "isHidden").mockReturnValue(hidden);
+      vi.spyOn(visuals, "isConnected").mockReturnValue(false);
+      vi.spyOn(visuals, "isUserMediaLoaded").mockReturnValue(false);
+      const invalid = vi.fn();
+      container.on("INVALID", invalid);
+
+      container.validate();
+
+      expect(
+        invalid.mock.calls.some(
+          ([params]) => params?.whyInvalid === "Don't forget to record a video 😉",
+        ),
+      ).toBe(asksForVideo);
+    },
+  );
 
   it("emits the audio-enabling event", () => {
     const container = new Container(mergeWithDefaultOptions());

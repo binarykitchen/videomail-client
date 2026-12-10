@@ -762,14 +762,24 @@ class Container extends Despot {
     return { recipientsValid: isRecipientSelectionValid(this.form.getRecipients()) };
   }
 
-  private isVideoRequired(cameraLoaded: boolean | undefined, connected: boolean) {
-    // A hidden recorder leaves the host's text-only path available.
-    const cameraAvailable =
-      cameraLoaded || (this.options.loadUserMediaOnRecord && connected);
-    return (
-      !this.visuals.isHidden() &&
-      (cameraAvailable || this.isRecording() || this.isPaused() || this.isCountingDown())
-    );
+  /*
+   * A videomail never goes without its video 🎥
+   *
+   * So a shown recorder asks for one, whether or not its camera or connection ever got
+   * ready. Waiting for those used to let a form go out text-only after a failure, like a
+   * crawler notice or "Unable to connect to the server". Validation waits while those
+   * are still on their way anyway, see getValidationSkip().
+   *
+   * Only a host which hid the recorder on purpose, see videomailClient.hide(), offers a
+   * text-only form.
+   */
+  private isVideoRequired(_cameraLoaded?: boolean, _connected?: boolean) {
+    // Recording can't ever work in such a browser, so not even a hidden recorder helps.
+    if (this.visuals.isSocketBlockedInBrowser()) {
+      return true;
+    }
+
+    return !this.visuals.isHidden();
   }
 
   public validate(event?: Event, force = false) {
@@ -795,7 +805,7 @@ class Container extends Despot {
     this.emitValidating(event);
     const result = evaluateValidation({
       videoValid: this.visuals.validate(),
-      videoRequired: Boolean(this.form && this.isVideoRequired(cameraLoaded, connected)),
+      videoRequired: Boolean(this.form && this.isVideoRequired()),
       form: this.getFormValidationFacts(),
     });
 
@@ -854,6 +864,17 @@ class Container extends Despot {
 
       // Without a video, leave submission to the host app if auto-submission is off.
       if (!hasVideomailKey && !this.options.enableAutoSubmission) {
+        return;
+      }
+
+      /*
+       * The last line of defence for "never a videomail without its video" 🛡️
+       * isVideoRequired() keeps Submit disabled, but hosts can switch validation off.
+       */
+      if (!hasVideomailKey && this.isVideoRequired()) {
+        this.options.logger.debug(
+          "Container: not submitting a videomail without its video",
+        );
         return;
       }
 

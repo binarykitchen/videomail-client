@@ -15,6 +15,12 @@ class ErrorReporter {
   private readonly options: VideomailClientOptions;
   private readonly lastReportedAtBySignature = new Map<string, number>();
 
+  /*
+   * One error object is one occurrence, so it gets reported once, however late it comes
+   * again. The recorder shows a blocked WebSocket's error again on every tap on Record.
+   */
+  private readonly reportedErrors = new WeakSet<VideomailError>();
+
   public constructor(options: VideomailClientOptions) {
     this.options = options;
   }
@@ -37,6 +43,11 @@ class ErrorReporter {
       return;
     }
 
+    if (this.reportedErrors.has(err)) {
+      this.options.logger.debug(`ErrorReporter: already reported "${err.message}"`);
+      return;
+    }
+
     const signature = this.getSignature(err);
     const nowMs = Date.now();
 
@@ -45,6 +56,7 @@ class ErrorReporter {
       return;
     }
 
+    this.reportedErrors.add(err);
     this.lastReportedAtBySignature.set(signature, nowMs);
 
     const resource = new Resource(this.options);

@@ -1904,6 +1904,7 @@ describe("Recorder", () => {
       if (phase === "idle") {
         internals.connectionOpenedAt = 0;
       }
+      // Rejects every URL, valid ones included, like the browsers reported in Dec 2026.
       vi.stubGlobal("WebSocket", function WrappedSocket() {
         throw new DOMException("The provided URL is invalid.", "SyntaxError");
       });
@@ -1916,15 +1917,16 @@ describe("Recorder", () => {
       expect(errorListener).toHaveBeenCalledWith(
         expect.objectContaining({
           err: expect.objectContaining({
-            message: expect.stringContaining("Failed to construct WebSocket"),
+            message: "Your browser blocked the connection to the server",
             cause: expect.objectContaining({
               transportStage: "constructor",
               transportPhase: phase,
               mediaTransmissionStarted: false,
               webSocketDiagnostic: expect.objectContaining({
-                version: 4,
+                version: 5,
                 constructor: expect.objectContaining({ nativeLike: false }),
                 endpoint: "wss://videomail.io/ws",
+                rejectsValidUrls: true,
               }),
             }),
             err: expect.objectContaining({ name: "SyntaxError", code: 12 }),
@@ -1933,6 +1935,76 @@ describe("Recorder", () => {
       );
     },
   );
+
+  // People read explanations on screen, so the technical details stay in the cause.
+  it("keeps diagnostics off screen when only our own URL fails to construct", () => {
+    const { recorder } = createFixture();
+    vi.stubGlobal("WebSocket", function WrappedSocket(url: string) {
+      if (url.startsWith("wss://videomail.io/ws")) {
+        throw new DOMException("The provided URL is invalid.", "SyntaxError");
+      }
+
+      return { close: vi.fn() };
+    });
+    const errorListener = vi.fn();
+    recorder.on("ERROR", errorListener);
+
+    (recorder as unknown as RecorderInternals).initSocket();
+
+    expect(errorListener.mock.calls[0]?.[0].err).toMatchObject({
+      message: expect.stringContaining("Failed to construct WebSocket"),
+      explanation:
+        "Please check your connection and try again. If the problem persists, contact us.",
+      cause: { webSocketDiagnostic: { rejectsValidUrls: false } },
+    });
+  });
+
+  // A browser whose WebSocket refuses valid URLs won't change its mind before a reload 🧱
+  it("shows the blocked notice again on Record instead of constructing another socket", () => {
+    const { recorder } = createFixture();
+    let constructions = 0;
+    vi.stubGlobal("WebSocket", function WrappedSocket() {
+      constructions++;
+      throw new DOMException("The provided URL is invalid.", "SyntaxError");
+    });
+    const errors: VideomailErrorParams[] = [];
+    recorder.on("ERROR", (params) => {
+      errors.push(params);
+    });
+    const cancelled = vi.fn();
+    recorder.on("RECORDING_CANCELLED", cancelled);
+    (recorder as unknown as RecorderInternals).initSocket();
+    const constructionsBeforeRecord = constructions;
+
+    recorder.record();
+
+    expect({
+      constructionsOnRecord: constructions - constructionsBeforeRecord,
+      sameNotice: errors[1]?.err === errors[0]?.err,
+      recoverable: errors.map(({ recoverable }) => recoverable),
+      takesCancelled: cancelled.mock.calls.length,
+    }).toEqual({
+      constructionsOnRecord: 0,
+      sameNotice: true,
+      recoverable: [true, true],
+      takesCancelled: 1,
+    });
+  });
+
+  // E.g. back on the tab after the host hid the recorder: no notice may pop up again.
+  it("stays quiet when recovering a connection the browser blocks", () => {
+    const { recorder } = createFixture();
+    vi.stubGlobal("WebSocket", function WrappedSocket() {
+      throw new DOMException("The provided URL is invalid.", "SyntaxError");
+    });
+    (recorder as unknown as RecorderInternals).initSocket();
+    const errorListener = vi.fn();
+    recorder.on("ERROR", errorListener);
+
+    recorder.recoverConnection();
+
+    expect(errorListener).not.toHaveBeenCalled();
+  });
 
   // A crawler never connects, but a misdetected person must see why, and we must hear of it.
   it("raises a recoverable crawler error instead of connecting", async () => {

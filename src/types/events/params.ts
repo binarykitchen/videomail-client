@@ -35,7 +35,8 @@ export interface VideomailErrorParams {
   /*
    * True when the error must not lock the form, so people can carry on:
    * - Submission failures keep the take and restore the form for retry.
-   * - A detected crawler gets no recording, but can still send a text-only message.
+   * - A detected crawler or a failed connection leaves the form usable. Submitting
+   *   still needs a video though, see Container.isVideoRequired().
    */
   recoverable?: boolean | undefined;
 }

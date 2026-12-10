@@ -152,7 +152,7 @@ class Visuals extends Despot {
 
       this.on("BLOCKING", () => {
         if (!this.options.adjustFormOnBrowserError) {
-          // Leave inputs usable so users can choose a text-only message.
+          // Leave inputs usable. Submitting still needs a video, see Container.isVideoRequired().
         } else {
           this.container.disableForm(true);
         }
@@ -665,6 +665,10 @@ class Visuals extends Despot {
 
   public isConnected() {
     return this.recorder.isConnected();
+  }
+
+  public isSocketBlockedInBrowser() {
+    return this.recorder.isSocketBlockedInBrowser();
   }
 
   public record() {

@@ -7,14 +7,33 @@
  * - User agents looked like Chrome, and navigator.webdriver was false.
  *
  * These probes test construction, not connectivity or the visitor's identity.
+ *
+ * Both probe URLs are valid, and the spec lets the constructor throw a SyntaxError only
+ * for a URL it can't parse, a wrong scheme or a fragment:
+ * https://websockets.spec.whatwg.org/#dom-websocket-websocket
+ *
+ * So a SyntaxError from a probe proves this browser's WebSocket isn't the real one 🕵️
+ * In Dec 2026, a "Chrome 148" threw "Failed to create a WebSocket: the provided URL is
+ * invalid." for wss://videomail.io, while the real Chrome 148 says "The URL '…' is
+ * invalid." An extension, security software or a modified browser build swapped it, and
+ * no change to our URL or our server can fix that.
  */
 
+import getAutomationSignals from "../../../util/getAutomationSignals";
 import getConstructorDetails from "./util/getConstructorDetails";
-import getDiagnosticSignals from "./util/getDiagnosticSignals";
 import getEdgeCodes from "./util/getEdgeCodes";
 import getLanguagesValue from "./util/getLanguagesValue";
 import hasControlCharacters from "./util/hasControlCharacters";
 import probeWebSocketConstructor from "./util/probeWebSocketConstructor";
+
+/*
+ * Only SyntaxErrors count. Others can be legitimate: Firefox, for example, throws a
+ * SecurityError when the host page's Content Security Policy blocks our server. That's
+ * a site setup problem we still want to hear about.
+ */
+function isRejectedAsInvalid(probeResult: string) {
+  return probeResult.startsWith("SyntaxError:");
+}
 
 function getWebSocketDiagnostic(url2Connect: string) {
   const constructor = getConstructorDetails();
@@ -34,10 +53,16 @@ function getWebSocketDiagnostic(url2Connect: string) {
   const urlHasReplacementChar = url2Connect.includes("\uFFFD");
   const probeBase = probeWebSocketConstructor("wss://videomail.io");
   const probeWithSimpleQuery = probeWebSocketConstructor("wss://videomail.io/?a=b");
-  const languages = getLanguagesValue();
-  const automationSignals = getDiagnosticSignals(probeBase, probeWithSimpleQuery);
+  const rejectsValidUrls = [probeBase, probeWithSimpleQuery].some(isRejectedAsInvalid);
+  const automation = getAutomationSignals();
+
+  /*
+   * Version 5 moved the last fields of the old one-line text summary in here. That text
+   * used to end up in the on-screen explanation, so people saw all of it 🙈 Our reports
+   * already carry these details in the error's cause.
+   */
   const details = {
-    version: 4,
+    version: 5,
     constructor,
     endpoint,
     urlLength: url2Connect.length,
@@ -45,42 +70,23 @@ function getWebSocketDiagnostic(url2Connect: string) {
     urlHasWhitespace,
     urlHasControlChars,
     urlHasReplacementChar,
+    urlFirstCodes: getEdgeCodes(url2Connect, 4),
+    urlLastCodes: getEdgeCodes(url2Connect, 4, true),
     probeBase,
     probeSimpleQuery: probeWithSimpleQuery,
+    rejectsValidUrls,
     locationProtocol: location.protocol,
     secureContext: globalThis.isSecureContext,
     online: navigator.onLine,
-    languages,
+    languages: getLanguagesValue(),
     visibilityState: document.visibilityState,
     topLevel: window.top === window,
   };
 
-  const diagnosticPairs = [
-    `webdriver=${String(navigator.webdriver)}`,
-    `wsCtorNative=${String(constructor.nativeLike)}`,
-    `wsCtorName=${constructor.name ?? "unavailable"}`,
-    `wsCtorArity=${constructor.arity ?? "unavailable"}`,
-    `looksAutomated=${String(automationSignals.looksAutomated)}`,
-    `automationReasons=${automationSignals.reasons}`,
-    `urlLen=${url2Connect.length}`,
-    `urlParsedProtocol=${urlParsedProtocol}`,
-    `locationProtocol=${location.protocol}`,
-    `secureContext=${String(globalThis.isSecureContext)}`,
-    `online=${String(navigator.onLine)}`,
-    `languages=${languages}`,
-    `urlHasWhitespace=${String(urlHasWhitespace)}`,
-    `urlHasControlChars=${String(urlHasControlChars)}`,
-    `urlHasReplacementChar=${String(urlHasReplacementChar)}`,
-    `probeBase=${probeBase}`,
-    `probeSimpleQuery=${probeWithSimpleQuery}`,
-    `urlFirstCodes=${getEdgeCodes(url2Connect, 4)}`,
-    `urlLastCodes=${getEdgeCodes(url2Connect, 4, true)}`,
-    "ipAsnCheck=server_side_only",
-  ];
-
   return {
-    text: `websocketDiagnostics(v4): ${diagnosticPairs.join("; ")}`,
-    looksAutomated: automationSignals.looksAutomated,
+    // Socket failures and language settings are diagnostics, not proof of a bot.
+    looksAutomated: automation.webdriver || automation.userAgentMatched,
+    rejectsValidUrls,
     details,
   };
 }

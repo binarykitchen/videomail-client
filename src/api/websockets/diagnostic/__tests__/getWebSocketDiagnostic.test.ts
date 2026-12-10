@@ -34,7 +34,7 @@ describe("getWebSocketDiagnostic", () => {
     );
 
     expect(diagnostic.details).toMatchObject({
-      version: 4,
+      version: 5,
       constructor: {
         available: true,
         name: "WrappedSocket",
@@ -66,6 +66,43 @@ describe("getWebSocketDiagnostic", () => {
     }).toEqual({ base: "ok", simpleQuery: "ok", closed: 2 });
   });
 
+  // Firefox throws a SecurityError when the host page's CSP blocks us, a site problem.
+  it.each([
+    { errorName: "SyntaxError", rejectsValidUrls: true },
+    { errorName: "SecurityError", rejectsValidUrls: false },
+  ])(
+    "blames the browser only for a $errorName on valid probe URLs",
+    ({ errorName, rejectsValidUrls }) => {
+      vi.stubGlobal("WebSocket", function WebSocket() {
+        throw new DOMException("Blocked", errorName);
+      });
+
+      expect(getWebSocketDiagnostic("wss://example.test/ws").rejectsValidUrls).toBe(
+        rejectsValidUrls,
+      );
+    },
+  );
+
+  it("unmasks a Proxy posing as the browser's own WebSocket", () => {
+    const RealWebSocket = globalThis.WebSocket;
+    const linkedBeforeProxy = getWebSocketDiagnostic("wss://example.test/ws").details
+      .constructor.prototypeLinked;
+    vi.stubGlobal(
+      "WebSocket",
+      new Proxy(RealWebSocket, {
+        construct() {
+          throw new DOMException("Blocked", "SyntaxError");
+        },
+      }),
+    );
+
+    expect({
+      linkedBeforeProxy,
+      linkedWithProxy: getWebSocketDiagnostic("wss://example.test/ws").details.constructor
+        .prototypeLinked,
+    }).toEqual({ linkedBeforeProxy: true, linkedWithProxy: false });
+  });
+
   it("still produces diagnostics when the WebSocket API is missing", () => {
     vi.stubGlobal("WebSocket", undefined);
 
@@ -74,6 +111,7 @@ describe("getWebSocketDiagnostic", () => {
       name: undefined,
       arity: undefined,
       nativeLike: false,
+      prototypeLinked: false,
     });
   });
 });
