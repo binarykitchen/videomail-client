@@ -2143,6 +2143,30 @@ describe("Recorder", () => {
     }).toEqual({ message: "Permission denied", errors: 1, closed: 1, connected: false });
   });
 
+  it("logs the refused setting next to the constraints for the error report", () => {
+    const { options, recorder } = createFixture();
+    options.reportErrors = false;
+    buildWithoutConnecting(recorder);
+    const internals = recorder as unknown as RecorderInternals;
+    const reported = vi.fn();
+    recorder.on("ERROR", reported);
+    const usedConstraints = { audio: true, video: { facingMode: "user" } };
+    // Safari names no constraint when there is no camera at all.
+    const noCamera = Object.assign(
+      new DOMException("Invalid constraint", VideomailError.OVERCONSTRAINED),
+      { constraint: "" },
+    );
+
+    internals.userMediaErrorCallback(noCamera, usedConstraints);
+
+    const logLines: string[] = reported.mock.calls[0]?.[0].err.logLines ?? [];
+    const failure = logLines.find((line) => line.includes("userMediaErrorCallback()"));
+
+    expect(failure).toContain(
+      `  • constraint: ""\n  • usedConstraints: ${JSON.stringify(usedConstraints)}`,
+    );
+  });
+
   it("does not replace a blocking camera error with a later idle socket error", () => {
     const { options, recorder } = createFixture();
     options.reportErrors = false;

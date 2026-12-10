@@ -58,8 +58,14 @@ function createError(errorParams: ErrorParams) {
     videomailError.status = err.status;
     videomailError.code = err.code;
     videomailError.constraint = err.constraint;
-    videomailError.usedConstraints = err.usedConstraints;
   }
+
+  /*
+   * Browser errors never carry the constraints the camera was asked for, so the
+   * recorder passes them along. Reading them from err alone left every report with
+   * "USED CONSTRAINTS: undefined". 📏
+   */
+  videomailError.usedConstraints = errorParams.usedConstraints ?? err?.usedConstraints;
 
   videomailError.versions = getVersions(options);
 

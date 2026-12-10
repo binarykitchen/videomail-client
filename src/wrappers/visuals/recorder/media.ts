@@ -5,6 +5,7 @@ import type { VideomailClientOptions } from "../../../types/options";
 import getBrowser from "../../../util/browser/getBrowser";
 import type { DespotEmitter } from "../../../util/Despot";
 import createError from "../../../util/error/createError";
+import type { HTTPVideomailErrorLike } from "../../../util/error/HTTPVideomailError";
 import VideomailError from "../../../util/error/VideomailError";
 import hideElement from "../../../util/html/hideElement";
 import isHidden from "../../../util/html/isHidden";
@@ -139,9 +140,19 @@ abstract class RecorderMedia extends RecorderConnection {
     // Camera APIs reject with DOMExceptions, which are Errors. Anything else gets wrapped.
     const err = exc instanceof Error ? exc : createError({ exc, options: this.options });
     const characteristics = this.userMedia?.getCharacteristics();
+    // Only an OverconstrainedError names a constraint. Safari leaves it empty without a camera.
+    const { constraint }: HTTPVideomailErrorLike = err;
 
+    /*
+     * What the camera was asked for and which setting it refused, side by side. Reports
+     * then tell at a glance whether a setting or a missing device was to blame. 🔎
+     */
     this.options.logger.debug(
-      `Recorder: userMediaErrorCallback(), name: ${err.name}, message: ${err.message} and Webcam characteristics: ${characteristics ? pretty(characteristics) : "none"}`,
+      summarize(`Recorder: userMediaErrorCallback(), ${err.name}: ${err.message}`, {
+        constraint: pretty(constraint),
+        usedConstraints,
+        characteristics: characteristics ?? "none",
+      }),
     );
 
     const errorListeners = this.getListeners("ERROR");

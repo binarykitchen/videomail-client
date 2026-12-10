@@ -4,6 +4,14 @@ import createError from "../createError";
 import type { ErrorParams } from "../types";
 import VideomailError from "../VideomailError";
 
+// Browsers reject getUserMedia() with one of these. jsdom has no such class.
+function createOverconstrainedError(constraint: string) {
+  const err = Object.assign(new Error("Invalid constraint"), { constraint });
+  err.name = VideomailError.OVERCONSTRAINED;
+
+  return err;
+}
+
 describe("createError fn", () => {
   it("a default videomail error can be created", () => {
     const defaultOptions = mergeWithDefaultOptions({ reportErrors: false });
@@ -135,6 +143,37 @@ describe("createError fn", () => {
       message: "No webcam or microphone found",
       explanation: "Check that your webcam and microphone are connected.",
     });
+  });
+
+  // Safari's answer on the iOS Simulator or a Mac without a camera.
+  it("reads an OverconstrainedError without a constraint as a missing webcam", () => {
+    const options = mergeWithDefaultOptions({ reportErrors: false });
+    const err = createOverconstrainedError("");
+
+    expect(createError({ err, options })).toMatchObject({
+      message: "No webcam found",
+      explanation: "Check that your webcam is connected.",
+    });
+  });
+
+  it("names the setting a webcam cannot meet in plain words", () => {
+    const options = mergeWithDefaultOptions({ reportErrors: false });
+    const err = createOverconstrainedError("frameRate");
+
+    expect(createError({ err, options })).toMatchObject({
+      message: "Your webcam cannot use these settings",
+      explanation: "It does not support the requested frame rate.",
+    });
+  });
+
+  it("keeps the constraints the camera was asked for", () => {
+    const options = mergeWithDefaultOptions({ reportErrors: false });
+    const usedConstraints = { audio: true, video: { width: { ideal: 640 } } };
+    const err = createOverconstrainedError("");
+
+    expect(createError({ err, options, usedConstraints }).usedConstraints).toStrictEqual(
+      usedConstraints,
+    );
   });
 
   it("creates an error without sending a report", () => {

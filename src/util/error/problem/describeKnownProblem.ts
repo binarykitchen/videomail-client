@@ -4,8 +4,8 @@ import pretty from "../../string/pretty";
 import { KNOWN_PROBLEMS } from "./../constants";
 import type { HTTPVideomailErrorLike } from "./../HTTPVideomailError";
 import VideomailError from "./../VideomailError";
-import explainOverconstrained from "./explainOverconstrained";
 import describeNoDevicesFound from "./util/describeNoDevicesFound";
+import describeOverconstrained from "./util/describeOverconstrained";
 import describePermissionDenied from "./util/describePermissionDenied";
 
 // Returns undefined for error names we have no friendly words for.
@@ -17,11 +17,9 @@ function describeKnownProblem(
 ) {
   // These few depend on the error or the options, so they can't live in the table.
   switch (errName) {
+    // Safari's way of saying "no camera here" lands here, too.
     case VideomailError.OVERCONSTRAINED:
-      return {
-        message: "Your webcam cannot use these settings",
-        explanation: explainOverconstrained(err),
-      };
+      return describeOverconstrained(err, options);
     case "NO_DEVICES_FOUND":
       return describeNoDevicesFound(options);
     // Browsers use different names for a denied camera. Apps need other words than browsers.
