@@ -101,7 +101,7 @@
     "isbot": "5.2.6",
     "nanoevents": "10.0.0",
     "serialize-error": "13.1.0",
-    "type-fest": "5.10.0"
+    "type-fest": "6.0.3"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.6",
